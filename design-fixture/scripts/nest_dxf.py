@@ -450,7 +450,8 @@ def _legacy_nest(plates, parameters):
     raise ValueError("No single-sheet solution found in the configured legacy sizes. Use a documented multi-sheet workflow; do not omit plates or enlarge stock silently.")
 
 
-def nest(spec, dxf_path):
+def nest(spec, dxf_path, only=None, thickness_mm=None):
+    """only: names of the plates to put on this sheet (default all); thickness_mm: sheet thickness reported."""
     user_parameters = spec.get("nest", {})
     parameters = {**DEFAULTS, **user_parameters}
     if parameters["etch_style"] not in ("build_order", "part_numbers"):
@@ -461,6 +462,8 @@ def nest(spec, dxf_path):
     fit_up = None
     if parameters["etch_style"] == "build_order":
         fit_up = build_order_marks(spec, plates, parameters, float(parameters["etch_edge_clearance_mm"]))
+    if only is not None:
+        plates = [d for d in plates if d["name"] in set(only)]
     if "sheet_width_mm" in user_parameters and "sheet_height_mm" in user_parameters:
         nested, stock_size, usable_data, strip_width = _legacy_nest(plates, parameters)
         legacy = True
@@ -544,11 +547,11 @@ def nest(spec, dxf_path):
     assert error < 1e-5 and back.units == 4
     inside = all(usable.buffer(1e-4).covers(profile) for _, profile, _, _ in nested)
     distances = [a.distance(b) for index, (_, a, _, _) in enumerate(nested) for _, b, _, _ in nested[index + 1:]]
-    min_gap = min(distances) if distances else float("inf")
+    min_gap = min(distances) if distances else None   # one plate on the sheet: no gap to measure
     plate_area = sum(poly(data).area for data in plates)
     remnant_width = max(0.0, usable_w - strip_width)
     strip_area = strip_width * usable_h
-    status = "pass" if inside and labels_inside and min_gap >= float(parameters["gap_mm"]) - 1e-3 else "fail"
+    status = "pass" if inside and labels_inside and (min_gap is None or min_gap >= float(parameters["gap_mm"]) - 1e-3) else "fail"
     return {
         "plate_count": len(plates),
         "sheet_mm": [stock_w, stock_h],
@@ -558,7 +561,8 @@ def nest(spec, dxf_path):
         "used_strip_mm": [strip_width, usable_h],
         "clamp_exclusion_area_mm2": round(clamp_exclusion.area, 3),
         "largest_rectangular_remnant_mm": [remnant_width, usable_h],
-        "thickness_mm": spec["thickness_mm"],
+        "thickness_mm": spec["thickness_mm"] if thickness_mm is None else thickness_mm,
+        "plates": [d["name"] for d in plates],
         "area_utilization_percent": round(100 * plate_area / strip_area, 1),
         "strip_utilization_percent": round(100 * plate_area / strip_area, 1),
         "usable_sheet_utilization_percent": round(100 * plate_area / usable.area, 1),

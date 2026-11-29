@@ -54,7 +54,16 @@ def build(spec_file,out,step=True,insertion=True,render=True,log=print):
     import cross_support
     crossing=cross_support.audit(spec)
     log('width audit');width=audit_width.audit(spec,tabs['tabs'])
-    log('nest + DXF');nest=nest_dxf.nest(spec,dxf)
+    from fixture_common import plate_thickness, seat_names
+    seats=seat_names(spec); base_dxf=delivery/f'{pid}-fixture-base.dxf'
+    if base_dxf.exists():base_dxf.unlink()
+    if spec.get('base_thickness_mm') is not None and float(spec['base_thickness_mm'])!=float(spec['thickness_mm']) and seats:
+        # Base is a different sheet thickness: its own DXF; everything else on the plate sheet.
+        log('nest + DXF (plates)');nest=nest_dxf.nest(spec,dxf,only=[d['name'] for d in spec['plates'] if d['name'] not in seats])
+        log('nest + DXF (base)');base_nest=nest_dxf.nest(spec,base_dxf,only=sorted(seats),thickness_mm=float(spec['base_thickness_mm']))
+        nest={**nest,'status':aggregate([nest['status'],base_nest['status']]),'base_sheet':base_nest}
+    else:
+        log('nest + DXF');nest=nest_dxf.nest(spec,dxf)
     cad=None
     if step:
         import export_step,verify
@@ -107,18 +116,18 @@ def build(spec_file,out,step=True,insertion=True,render=True,log=print):
     overall=aggregate(c['status'] for c in checks)
     head={'schema_version':'1.2','project_id':pid,'revision':rev}
     open_items=[f"{c['name']}: {c['status']} — {c.get('next_action') or c.get('scope','')}" for c in checks if c['status']!='pass']
-    export_hashes={p.name:sha256(p) for p in (dxf,step_path,delivery/'assembled.png',delivery/'empty-fixture.png') if p.is_file()}
+    export_hashes={p.name:sha256(p) for p in (dxf,base_dxf,step_path,delivery/'assembled.png',delivery/'empty-fixture.png') if p.is_file()}
     hardware=sorted({c['hardware'] for c in spec.get('clamps',[])})
     records={
       'project.json':head|{'units':'mm','source':{'files':[r['file'] for r in sources],'sha256':[r['sha256'] for r in sources],'records':sources},
-          'geometry_fingerprint':fingerprint,'construction':{'mode':'laser-cut-tab-slot','sheet_thickness_mm':spec['thickness_mm']},
+          'geometry_fingerprint':fingerprint,'construction':{'mode':'laser-cut-tab-slot','sheet_thickness_mm':spec['thickness_mm'],'base_thickness_mm':spec.get('base_thickness_mm',spec['thickness_mm'])},
           'requirements':source.get('requirements',{})|{'min_width_mm':spec.get('min_width_mm',10)},
           'assumptions':source.get('assumptions',[]),'open_items':open_items},
       'fixture-design.json':head|{'coordinate_frame':{'name':'fixture','units':'mm','source_to_fixture':spec.get('workpiece',{}).get('source_to_fixture')},
           'workpieces':[{'id':key,'shape_name':val} for key,val in spec.get('workpiece',{}).get('parts',{}).items()],
           'datums':spec.get('locating_groups',{}),'locators':source['contacts'],'supports':source.get('supports',[]),'clamps':clamps,'assembly_locating':source.get('assembly_locating',{}),
           'components':spec['plates'],'tabs_slots':tabs['tabs'],'retention':source.get('retention',[]),
-          'design_spec':source,'geometry_fingerprint':fingerprint,'export_files':{'dxf':dxf.name,'step':step_path.name if step else None},'export_sha256':export_hashes},
+          'design_spec':source,'geometry_fingerprint':fingerprint,'export_files':{'dxf':dxf.name,'base_dxf':base_dxf.name if base_dxf.is_file() else None,'step':step_path.name if step else None},'export_sha256':export_hashes},
       'hardware.json':head|{'items':[json.loads((HERE.parent/'references/hardware'/f'{h.lower()}.json').read_text()) for h in hardware]},
       'verification.json':head|{'geometry_revision':rev,'geometry_fingerprint':fingerprint,'checks':checks,'geometry_status':geometry,
           'overall_status':overall,'delivery_status':'unknown','fabrication_ready':False,'measurements':details,'open_items':open_items}

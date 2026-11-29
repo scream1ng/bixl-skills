@@ -60,3 +60,18 @@ Never choose a platform height solely to clear the tilted saved pose. A height p
 ## Fastener and backing-rib access
 
 Apply [construction and operation checks](construction-operation.md) to every clamp mount. Prefer two spaced backing ribs for a broad mount carrying an offset load; justify other arrangements from the load path and torsional support. Keep ribs, joint tabs and welds outside screw-end and drilling/tapping/tool envelopes. Hole edge distance and zero fixture interference do not verify fastener access. Model fasteners or conservative tool/screw envelopes and state the assembly stage checked.
+
+## Clamp tips (rubber cap by default)
+
+The supplied GH-201-B CAD carries the rubber cap on its spindle; keep it unless the job needs something else.
+The cap can be swapped for a steel tip the shop makes: an extension (reach a lower face), a square block
+welded to the spindle (press the part and bear on a nut flat), or a stepped tip (press a nut and key one flat).
+
+- Model the tip as its own solid in the placed STEP named `HW_<tag>_TIP` (more than one: `HW_<tag>_TIP2`, ...),
+  at its clamped position. The build carries it into the assembly STEP with the clamp; unload ignores it
+  (it opens with the clamp); the torch check counts it as an obstacle.
+- Record the tip in top-level `clamp_tips` (`[{"clamp": "T1", "tip": "20 x 20 x 15 steel block welded to spindle, rubber cap removed", "shape": "HW_T1_TIP"}]`)
+  and in `decisions`, never as a field on `clamps` (that stales the datum review).
+- The mounting face rule uses the surface the tip actually presses. A tip that orients a feature (nut flat)
+  must be set square and locked (locknut or tack) because the spindle thread sets its angle.
+- An offset tip (reaching forward of the spindle) bends the spindle: keep the offset short and solid.

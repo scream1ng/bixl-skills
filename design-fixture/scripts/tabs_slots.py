@@ -32,10 +32,13 @@ DEFAULTS = {
 
 
 def params(spec):
-    return {**DEFAULTS, **spec.get("tab_slot", {})}
+    P = {**DEFAULTS, **spec.get("tab_slot", {})}
+    if spec.get("base_thickness_mm") is not None and "engagement_mm" not in spec.get("tab_slot", {}):
+        P["engagement_mm"] = float(spec["base_thickness_mm"]) - 0.2   # tabs reach 0.2 mm short of the base underside
+    return P
 
 
-def bottom_cuts(d, joints):
+def bottom_cuts(d, joints, foot_height=None):
     """Bottom-open cross-joint slots in plate d (plate-local boxes)."""
     cuts = []
     for j in joints:
@@ -43,6 +46,10 @@ def bottom_cuts(d, joints):
             if j[side] == d["name"] and j[f"{side}_slot"] == "bottom":
                 s, hw = local_s(d, j["xy"]), j["slot_width_mm"] / 2
                 cuts.append(box(s - hw, 0, s + hw, j["lap_height_mm"] / 2 + .1))
+            elif j[side] == d["name"] and j[f"{side}_slot"] == "top" and foot_height is not None and j["lap_height_mm"] / 2 < foot_height:
+                # Low ribs (flat-on-base stops): a top slot reaching below the foot height must not be refilled by a foot.
+                s, hw = local_s(d, j["xy"]), j["slot_width_mm"] / 2
+                cuts.append(box(s - hw, j["lap_height_mm"] / 2 - .1, s + hw, foot_height + .1))
     return unary_union(cuts)
 
 
@@ -97,7 +104,7 @@ def family_options(fam, base_poly, joints, oldobs, P, T, min_width):
     ends = [x for x, y in d["outer"] if abs(y) < 1e-6]
     fl, fh = min(ends), max(ends)
     lo, _, hi, _ = p.bounds
-    cuts = bottom_cuts(d, joints)
+    cuts = bottom_cuts(d, joints, P["foot_height_mm"])
     hw, ext = P["width_mm"] / 2, P["max_tab_beyond_foot_mm"]
     one, slots = [], {}
     for s in np.arange(math.ceil(fl - ext), math.floor(fh + ext) + .01, P["search_step_mm"]):
@@ -147,6 +154,28 @@ def cached_family_options(cache_dir, fam, base_poly, joints, oldobs, P, T, min_w
     return vals
 
 
+def part_keepout(spec, P):
+    """Flat-on-base: the workpiece lies on the seat, so tab feet (0..foot_height) must not grow under/into it.
+    Returns world-XY rectangles of the parts that reach below foot height (bounding boxes)."""
+    from fixture_common import is_face_contact, spec_path
+    if not any(is_face_contact(spec, c) for c in spec.get("contacts", [])):
+        return []
+    wp = spec.get("workpiece", {})
+    if not wp.get("placed_step"):
+        return []
+    from export_step import read_step
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    out = []
+    for k, sh in read_step(spec_path(spec, wp["placed_step"])).items():
+        if not k.split("/")[-1].startswith("Part_"):
+            continue
+        bb = Bnd_Box(); BRepBndLib.Add_s(sh, bb); x0, y0, z0, x1, y1, z1 = bb.Get()
+        if z0 < P["foot_height_mm"]:
+            out.append(box(x0 + .01, y0 + .01, x1 - .01, y1 - .01))   # stop fingers touch the part edge by design
+    return out
+
+
 def lap_foot_check(seated, joints, P):
     """A bottom slot taller than its cut (lap/2) is refilled by the foot box up to foot_height."""
     for d in seated:
@@ -167,7 +196,7 @@ def why_no_options(fam, base_poly, joints, oldobs, P, T, min_width):
     d = fam[0]
     ends = [x for x, y in d["outer"] if abs(y) < 1e-6]
     fl, fh = min(ends), max(ends)
-    cuts, hw, ext = bottom_cuts(d, joints), P["width_mm"] / 2, P["max_tab_beyond_foot_mm"]
+    cuts, hw, ext = bottom_cuts(d, joints, P["foot_height_mm"]), P["width_mm"] / 2, P["max_tab_beyond_foot_mm"]
     edge, cut, one, best = 0, 0, [], 0.0
     for s in np.arange(math.ceil(fl - ext), math.floor(fh + ext) + .01, P["search_step_mm"]):
         qs = [slot_world(f, s, P, T) for f in fam]
@@ -239,7 +268,8 @@ def design(spec, log=print):
         assert all(f["outer"] == fam[0]["outer"] and f["holes"] == fam[0]["holes"] for f in fam), "family profiles differ"
     lap_foot_check(seated, joints, P)
     oldfeet = {d["name"]: footprint(d, poly(d), P, T) for d in seated}
-    oldobs = {pn: unary_union([q for n, q in oldfeet.items() if by[n]["part_number"] != pn]) for pn in families}
+    keep = part_keepout(spec, P)
+    oldobs = {pn: unary_union([q for n, q in oldfeet.items() if by[n]["part_number"] != pn] + keep) for pn in families}
 
     layout, visits = {}, 0
     if set(P["pinned"]) >= set(families):
@@ -247,7 +277,7 @@ def design(spec, log=print):
             a, b = P["pinned"][pn]
             for q in (slot_world(f, s, P, T) for s in (a, b) for f in fam):
                 assert base_poly.covers(q) and q.distance(base_poly.boundary) >= P["min_bridge_mm"], f"pinned slot too close to seat edge: {pn}"
-            opt = foot_option(fam[0], fam, a, b, base_poly, bottom_cuts(fam[0], joints), oldobs[pn], P, T, min_width)
+            opt = foot_option(fam[0], fam, a, b, base_poly, bottom_cuts(fam[0], joints, P["foot_height_mm"]), oldobs[pn], P, T, min_width)
             assert opt, f"pinned tabs invalid for {pn}"
             layout[pn] = ([a, b], opt[1], opt[0])
         mode = "pinned"

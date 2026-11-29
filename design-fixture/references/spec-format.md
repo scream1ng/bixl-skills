@@ -13,6 +13,8 @@ All values are millimetres in one right-handed fixture frame. Recommended: base 
 |---|---|---|
 | `schema_version`, `project_id`, `revision`, `units` | yes | Copied into every delivery JSON record |
 | `thickness_mm` | yes | Sheet thickness for every plate |
+| `base_thickness_mm` | no | Seat (base) thickness when it differs (e.g. 10): seat origin z = -base/2, tabs reach base - 0.2, base nested to its own `-base.dxf` |
+| `clamp_tips` | no | `[{"clamp":"T1","tip":"<text>","shape":"HW_T1_TIP"}]` record of non-standard clamp tips (see clamping) |
 | `min_width_mm` | no (10) | Minimum in-plane material width limit |
 | `plates` | yes | Plate records (below) |
 | `contacts` | yes | Workpiece contact schedule (below) |
@@ -40,6 +42,7 @@ All values are millimetres in one right-handed fixture frame. Recommended: base 
 - `part_number`: plates sharing it must have identical `outer` and `holes` (they get the same tabs).
 - `contacts`: names from the contact schedule carried by this plate; empty for non-locating plates.
 - `seat` (optional): name of the plate that receives this plate's two tabs. A seated plate must be vertical (`v = +z`) with its bottom edge on local `y = 0`. Only one seat plate is supported, and its frame must be world XY (`origin` x, y = 0, `u = +x`, `v = +y`).
+- `rests_on` (optional): a stacked plate lying flat (`w = +z`, same `u`) on the top face of the named plate and wholly on it — spacers and low clamp mounts. No tabs (welded round the edge); a clamp mount plate stacked this way passes the mounting-height rule when within half a plate of the clamped face, and its screw positions get D6 clearance holes in the plate below.
 - `brace_merge_exception` (optional): `{"with": "<other brace>", "reason": "<user's words>"}` keeps two parallel braces under 50 mm apart; the pair reports unknown, never pass. Default is one common brace.
 - Written by the scripts: `area_mm2`, `nest_rotation_degrees`, `nest_offset`; tabs are added to `outer` and slots to the seat's `holes`.
 
@@ -53,7 +56,7 @@ Draw `outer` without tabs: a rectangle plus required contact lands, joint slots 
 ```
 
 - `normal` is the inward normal on the workpiece (direction the support pushes).
-- `rib` is the plate whose outline carries the contact. The normal must lie in that plate's plane (contact on the cut edge, not the plate face).
+- `rib` is the plate that carries the contact. Usually the normal lies in that plate's plane (contact on the cut edge). One face contact is allowed (v1.12): the **top face of the base or a stacked plate** (normal +z, point on that face within its outline — flat-on-base datum A). Stops stay on cut edges (point contacts); a rib face laid along a part edge is rejected.
 - `face` identifies the intended plane by a point and outward unit normal. Verification requires the contact to lie on one actual trimmed CAD face matching this descriptor; it checks the contact normal against the measured inward normal. Missing descriptors or unsupported curved faces remain unknown. `{"type": "edge_on_plane"}` (a plate edge or ridge bearing on the other body's face, typical for `mating_contacts` `face_a`/`face_b`) passes when the body's edge face lies in the contact plane through the contact (inward normal = contact normal), or a straight edge runs through the contact in that plane with the body on the pushed side.
 - `part` is a key of `workpiece.parts`. Contacts without `rib` are checked against the `reference_prefix + name` shape in the placed STEP.
 - Every `role: "Primary"` fixed-datum contact of one part must sit on one trimmed face (`primary_surface`): a face across a bend or on another straight carries the bend tolerance and tilts the primary plane. Only with the user's own words record `"primary_surface_waivers": [{"part": "Tube", "reason": "<user quote>"}]`; it reports `exception`, never pass.

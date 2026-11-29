@@ -119,7 +119,7 @@ def obstacles(spec, cap, min_width):
     for clamp in spec.get("clamps", []):
         if clamp["mount_plate"] != cap["name"]:
             continue
-        _, holes, footprint = clamp_mount.place(clamp, cap, spec["thickness_mm"], min_width)
+        _, holes, footprint = clamp_mount.place(clamp, cap, __import__("fixture_common").plate_thickness(spec, cap), min_width)
         cuts += holes
         keep.append(footprint)
     return cuts, keep
@@ -209,7 +209,7 @@ def design(spec, log=print):
     names = [c["mount_plate"] for c in spec.get("clamps", [])] + sorted(clamp_mount.pin_pads(spec)) + list(P["extra_caps"])
     joints = spec.setdefault("joints", [])
     rows, family_span = [], {}
-    through_of = {n: through_cap(by[n], plates, T) for n in dict.fromkeys(names) if n not in P["skip"]}
+    through_of = {n: through_cap(by[n], plates, T) for n in dict.fromkeys(names) if n not in P["skip"] and not by[n].get("rests_on")}
     for name in dict.fromkeys(names):
         if name in P["skip"]:
             rows.append({"cap": name, "mode": "skipped", "cheeks": [], "tabs_mm": [], "status": "unknown",
@@ -217,6 +217,10 @@ def design(spec, log=print):
             log(f"  {name}: skipped by spec.cap_joints.skip")
             continue
         cap = by[name]
+        if cap.get("rests_on"):
+            rows.append({"cap": name, "mode": "stacked", "cheeks": [], "tabs_mm": [], "status": "pass",
+                         "reason": f"lies flat on {cap['rests_on']}; welded round the edge, no tabs"})
+            continue
         from clamp_mount import min_width_for
         min_width = min_width_for(spec, name)
         avail = cheeks_of(cap, plates, T)
@@ -266,6 +270,10 @@ def audit(spec, tol=0.01):
     for name in dict.fromkeys(names):
         if name in P["skip"]:
             rows.append({"cap": name, "status": "unknown", "reason": "listed in cap_joints.skip"})
+            continue
+        if name in by and by[name].get("rests_on"):
+            rows.append({"cap": name, "status": "pass", "stacked_on": by[name]["rests_on"],
+                         "reason": "lies flat on its support (spacer stack); welded round the edge, no tabs"})
             continue
         if name not in by:
             rows.append({"cap": name, "status": "fail", "reason": "no plate of this name to take the cap tabs"})

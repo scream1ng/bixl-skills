@@ -209,7 +209,8 @@ def verify(spec, step_path, insertion=True, log=print):
     rep['export_comparison'] = []
     for d in spec['plates']:
         if d['name'] not in plates: continue
-        expected,actual = solid(d,spec['thickness_mm']),plates[d['name']]
+        from fixture_common import plate_thickness
+        expected,actual = solid(d,plate_thickness(spec,d)),plates[d['name']]
         err = max(0.0, volume(expected)+volume(actual)-2*common_volume(expected,actual))
         rep['export_comparison'].append({'plate':d['name'],'symmetric_volume_error_mm3':err,'status':'pass' if err < 1e-3 else 'fail'})
     rep['constraints'] = constraint_rank(spec)

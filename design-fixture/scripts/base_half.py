@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Multi-station base (robot cell): repeat one verified station on a trimmed, lightened base.
+
+Input is the station's built spec (concept `evaluated-spec.json` or build output) whose seat plate holds the
+tab slots. The base is trimmed to the stations' seat footprints plus front/rear strips for corner bolt slots,
+then lightened with rounded windows wherever no upright stands (>= --window-clear from every upright,
+>= 5 mm from every tab slot). The middle windows between rows double as hand holds.
+
+Writes BASE.dxf (CUT layer, mm), BASE.svg (top view) and BASE.json (size, weight, slot/window list).
+Usage:
+  base_half.py evaluated-spec.json OUTDIR --cols 4 --rows 2 --pitch 170 --row-spacing 290 --thickness 10
+"""
+from __future__ import annotations
+import argparse, json, sys
+from pathlib import Path
+import numpy as np
+from shapely.geometry import Polygon, Point, box
+from shapely.affinity import translate
+from shapely.ops import unary_union
+import ezdxf
+
+STEEL = 7.85e-6  # kg/mm3
+
+
+def uprights(spec):
+    fp = []
+    for p in spec['plates']:
+        if not p.get('seat'):
+            continue
+        us = [q[0] for q in p['outer'] if q[1] < 1]
+        o, u = np.array(p['origin'], float), np.array(p['u'], float)
+        a, b = o + u * min(us), o + u * max(us)
+        fp.append(Polygon([(a[0], a[1]), (b[0], b[1]), (b[0] + 1e-3, b[1] + 1e-3), (a[0] + 1e-3, a[1] + 1e-3)]).buffer(2.5, cap_style=2))
+    return fp
+
+
+def slot(cx, cy, L, w):
+    return box(cx - L / 2 + w / 2, cy - w / 2, cx + L / 2 - w / 2, cy + w / 2).union(
+        Point(cx - L / 2 + w / 2, cy).buffer(w / 2, quad_segs=16)).union(Point(cx + L / 2 - w / 2, cy).buffer(w / 2, quad_segs=16))
+
+
+def build(spec, cols, rows, pitch, row_spacing, thickness=10.0, front=20.0, rear=25.0, slot_size=(30.0, 14.0),
+          window_clear=15.0, windows=True):
+    seat = next(p for p in spec['plates'] if p['name'] in {q.get('seat') for q in spec['plates']})
+    sb = Polygon(seat['outer'])
+    xs = [(-(cols - 1) / 2 + i) * pitch for i in range(cols)]
+    offs = [(x, r * row_spacing) for r in range(rows) for x in xs]
+    env = unary_union([translate(sb, dx, dy) for dx, dy in offs]).envelope
+    ox0, oy0, ox1, oy1 = env.bounds
+    sx, sy = -ox0, -oy0 + front
+    W, D = ox1 - ox0, oy1 - oy0 + front + rear
+    holes = [translate(Polygon(h), dx + sx, dy + sy) for dx, dy in offs for h in seat['holes']]
+    fp = [translate(g, dx + sx, dy + sy) for dx, dy in offs for g in uprights(spec)]
+    L, w = slot_size
+    mount = [slot(L, front * 0.75, L, w), slot(W - L, front * 0.75, L, w), slot(L, D - front * 0.75, L, w), slot(W - L, D - front * 0.75, L, w)]
+    for m in mount:
+        if min(m.distance(f) for f in fp) < w / 2 + 3 or min(m.distance(h) for h in holes) < 5:
+            raise ValueError('corner bolt slot too close to the fixture; increase --front/--rear')
+    win = []
+    if windows:
+        rnd = lambda g: g.buffer(-6).buffer(6)
+        used = unary_union([g.buffer(window_clear) for g in fp] + [h.buffer(5) for h in holes])
+        frame = box(0, 0, W, D).buffer(-15)
+        cols_x = [x + sx for x in xs]
+        cand = []
+        U = unary_union(uprights(spec)); ux0, uy0, ux1, uy1 = U.bounds
+        for r in range(rows):  # between station columns
+            yo = r * row_spacing + sy
+            for i in range(cols - 1):
+                cand.append(box(cols_x[i] + ux1 + window_clear, yo + uy0 + window_clear,
+                                cols_x[i + 1] + ux0 - window_clear, yo + uy1 - window_clear))
+        for r in range(rows - 1):  # between rows (hand holds)
+            ya, yb = r * row_spacing + sy + uy1 + window_clear, (r + 1) * row_spacing + sy + uy0 - window_clear
+            for c in cols_x:
+                cand.append(box(c - pitch / 2 + 12.5, ya, c + pitch / 2 - 12.5, yb))
+        for c in cand:  # shrink each rectangle until clear; keep >= 25 mm webs between windows
+            x0, y0, x1, y1 = c.bounds
+            if x1 - x0 < 25 or y1 - y0 < 25:
+                continue
+            for k in np.arange(0, min(x1 - x0, y1 - y0) / 2 - 12, 1.0):
+                g = box(x0 + k, y0 + k, x1 - k, y1 - k)
+                if (not g.intersects(used) and frame.covers(g) and all(g.distance(m) > 10 for m in mount)
+                        and all(g.distance(o) >= 25 for o in win)):
+                    break
+            else:
+                continue
+            g = rnd(g)
+            if g.area > 1500 and min(g.bounds[2] - g.bounds[0], g.bounds[3] - g.bounds[1]) >= 25:
+                win.append(g)
+    cuts = holes + mount + win
+    area = W * D - sum(g.area for g in cuts)
+    return {"W": W, "D": D, "thickness": thickness, "holes": holes, "mount": mount, "windows": win, "offsets": offs,
+            "shift": (sx, sy), "weight_kg": area * thickness * STEEL, "stations": len(offs), "seat_outline": sb}
+
+
+def write(res, out, name='BASE'):
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    W, D = res['W'], res['D']
+    doc = ezdxf.new('R2010'); doc.units = 4; doc.layers.add('CUT', color=7)
+    msp = doc.modelspace()
+    msp.add_lwpolyline([(0, 0), (W, 0), (W, D), (0, D)], close=True, dxfattribs={'layer': 'CUT'})
+    for g in res['holes'] + res['mount'] + res['windows']:
+        msp.add_lwpolyline(list(g.exterior.coords)[:-1], close=True, dxfattribs={'layer': 'CUT'})
+    doc.saveas(out / f'{name}.dxf')
+    k, pad = 1.2, 60
+    P = lambda x, y: f'{pad + x * k:.1f},{pad + (D - y) * k:.1f}'
+    poly = lambda g, a: f'<polygon points="{" ".join(P(*c) for c in list(g.exterior.coords)[:-1])}" {a}/>'
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W * k + 2 * pad:.0f} {D * k + 2 * pad + 40:.0f}" font-family="Arial" font-size="13">',
+         '<rect width="100%" height="100%" fill="white"/>', poly(box(0, 0, W, D), 'fill="#e8edf2" stroke="#1d2733" stroke-width="1.5"')]
+    sx, sy = res['shift']
+    for dx, dy in res['offsets']:
+        s.append(poly(translate(res['seat_outline'], dx + sx, dy + sy), 'fill="none" stroke="#9aa7b4" stroke-dasharray="4 3"'))
+    s += [poly(g, 'fill="#1d2733"') for g in res['holes']] + [poly(g, 'fill="#c0392b"') for g in res['mount'] + res['windows']]
+    s.append(f'<text x="{pad + W * k / 2:.0f}" y="{pad - 20}" text-anchor="middle">{W:.0f}</text>')
+    s.append(f'<text x="{pad - 12}" y="{pad + D * k / 2:.0f}" text-anchor="end">{D:.0f}</text>')
+    s.append(f'<text x="{pad + W * k / 2:.0f}" y="{pad + D * k + 30:.0f}" text-anchor="middle">Operator + robot edge</text>')
+    s.append(f'<text x="{pad}" y="{pad + D * k + 58:.0f}" font-size="12">Black: tab slots. Red: corner bolt slots + lightening windows. {res["thickness"]:g} mm, {res["weight_kg"]:.1f} kg</text></svg>')
+    (out / f'{name}.svg').write_text('\n'.join(s))
+    rep = {"size_mm": [round(W, 1), round(D, 1), res['thickness']], "weight_kg": round(res['weight_kg'], 1),
+           "stations": res['stations'], "tab_slots": len(res['holes']), "corner_slots": len(res['mount']),
+           "windows": [[round(v, 1) for v in g.bounds] for g in res['windows']], "station_offsets_mm": res['offsets'],
+           "base_origin_shift_mm": res['shift'], "dxf": f'{name}.dxf'}
+    (out / f'{name}.json').write_text(json.dumps(rep, indent=1))
+    return rep
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('spec'); ap.add_argument('out')
+    ap.add_argument('--cols', type=int, required=True); ap.add_argument('--rows', type=int, default=1)
+    ap.add_argument('--pitch', type=float, required=True); ap.add_argument('--row-spacing', type=float, default=0.0)
+    ap.add_argument('--thickness', type=float, default=10.0)
+    ap.add_argument('--front', type=float, default=20.0); ap.add_argument('--rear', type=float, default=25.0)
+    ap.add_argument('--no-windows', action='store_true'); ap.add_argument('--name', default='BASE')
+    a = ap.parse_args()
+    spec = json.loads(Path(a.spec).read_text())
+    res = build(spec, a.cols, a.rows, a.pitch, a.row_spacing, a.thickness, a.front, a.rear, windows=not a.no_windows)
+    rep = write(res, a.out, a.name)
+    print(f"base {rep['size_mm'][0]} x {rep['size_mm'][1]} x {rep['size_mm'][2]} mm, {rep['weight_kg']} kg, {rep['stations']} stations, {len(rep['windows'])} windows")
+
+
+if __name__ == '__main__':
+    main()

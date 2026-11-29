@@ -113,7 +113,7 @@ def mount(spec):
     rows = []
     for clamp in spec.get("clamps", []):
         plate = by[clamp["mount_plate"]]
-        row, holes, _ = place(clamp, plate, spec["thickness_mm"], min_width_for(spec, plate["name"]))
+        row, holes, _ = place(clamp, plate, __import__("fixture_common").plate_thickness(spec, plate), min_width_for(spec, plate["name"]))
         if clamp.get("apply_hole_pattern"):
             if row["pattern_conflicts"] or not row["holes_inside_plate"]:
                 raise ValueError(f"{clamp['tag']}: mounting pattern conflicts with existing cutouts or plate boundary")
@@ -126,6 +126,20 @@ def mount(spec):
             if not result.is_valid:
                 raise ValueError(f"{clamp['tag']}: invalid merged mounting holes")
             set_profile(plate, result)
+            below = by.get(plate.get("rests_on"))
+            if below is not None:   # screw ends pass into the spacer/base: D6 clearance holes
+                po, bo = np.array(plate["origin"], float), np.array(below["origin"], float)
+                U, V = np.array(plate["u"], float), np.array(plate["v"], float)
+                BU, BV = np.array(below["u"], float), np.array(below["v"], float)
+                clear = []
+                for h in holes:
+                    c = h.centroid; w = po + U * c.x + V * c.y
+                    clear.append(Point((w - bo) @ BU, (w - bo) @ BV).buffer(3.0, quad_segs=12))
+                bp = Polygon(below["outer"], below["holes"])
+                if not all(bp.buffer(-1e-6).covers(q) for q in clear):
+                    raise ValueError(f"{clamp['tag']}: screw clearance holes in {below['name']} hit a cutout or its edge")
+                set_profile(below, Polygon(below["outer"], list(below["holes"]) + [list(q.exterior.coords)[:-1] for q in clear]))
+                row["clearance_holes_in"] = below["name"]
         row["applied"] = bool(clamp.get("apply_hole_pattern"))
         rows.append(row)
     return rows

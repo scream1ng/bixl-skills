@@ -121,12 +121,15 @@ def write_step(path, shapes, root_name=None):
 
 
 def export(spec, path):
-    shapes = {d["name"]: solid(d, spec["thickness_mm"]) for d in spec["plates"]}
+    from fixture_common import plate_thickness
+    shapes = {d["name"]: solid(d, plate_thickness(spec, d)) for d in spec["plates"]}
     wp = spec.get("workpiece", {})
     if wp.get("placed_step"):
         prefix = wp.get("reference_prefix", "REF_")
         for name, sh in read_step(spec_path(spec, wp["placed_step"])).items():
-            if name.split("/")[-1].startswith(("Part_", prefix)):
+            leaf = name.split("/")[-1]
+            tips = tuple(f"HW_{c['tag']}_TIP" for c in spec.get("clamps", []))  # user-modelled clamp tips (steel block, stepped tip, extension)
+            if leaf.startswith(("Part_", prefix)) or (tips and leaf.startswith(tips)):
                 if name in shapes:
                     raise ValueError(f"source shape conflicts with fixture plate name: {name}")
                 shapes[name] = sh

@@ -21,7 +21,8 @@ def nominal(clamp, plate, thickness, hardware):
     face = np.asarray(plate['origin']) + w * thickness / 2 * np.sign(w @ n)
     offset = float((face - clamp['contact']) @ n)
     expected = float(policy['default_offset_mm'])
-    return {'status':'pass' if abs(offset-expected) <= CAD_TOLERANCE_MM else
+    stacked = bool(plate.get('rests_on')) and abs(offset-expected) <= thickness / 2 + CAD_TOLERANCE_MM
+    return {'status':'pass' if abs(offset-expected) <= CAD_TOLERANCE_MM or stacked else
             'unknown' if clamp.get('mount_height_override') else 'fail',
             'nominal_offset_mm':offset, 'default_offset_mm':expected,
             'cad_tolerance_mm':CAD_TOLERANCE_MM,
@@ -32,8 +33,13 @@ def _override(clamp, spec, measured, default):
     """A differing height needs current evidence for this clamp, not a prose waiver."""
     override = clamp.get('mount_height_override')
     if override is None:
-        return ('pass', 'Measured faces follow the shop mounting-height rule.') if abs(measured-default) <= CAD_TOLERANCE_MM else (
-            'fail', 'Mounting face does not match the required clamping-surface level.')
+        if abs(measured-default) <= CAD_TOLERANCE_MM:
+            return 'pass', 'Measured faces follow the shop mounting-height rule.'
+        plate = next((d for d in spec['plates'] if d['name'] == clamp['mount_plate']), {})
+        if plate.get('rests_on') and abs(measured-default) <= spec['thickness_mm'] / 2 + CAD_TOLERANCE_MM:
+            return 'pass', (f"Stacked spacer mount: nearest {spec['thickness_mm']:g} mm stack; the spindle takes the "
+                            f"{abs(measured-default):.1f} mm remainder.")
+        return 'fail', 'Mounting face does not match the required clamping-surface level.'
     if not isinstance(override, dict) or not isinstance(override.get('reason'), str) or not override['reason'].strip():
         return 'fail', 'Height override requires a reason and measured operating evidence.'
     requested = override.get('offset_mm')
@@ -88,7 +94,7 @@ def audit(spec, shapes, resolved):
         part_name, part = resolved.get(clamp.get('part'), (None,None)); row['part'] = part_name
         if mount is None or part is None:
             row.update(status='fail', reason='Missing mount plate or mapped target workpiece.'); continue
-        placement, _, _ = place(clamp, by[clamp['mount_plate']], spec['thickness_mm'], spec.get('min_width_mm',10))
+        placement, _, _ = place(clamp, by[clamp['mount_plate']], __import__('fixture_common').plate_thickness(spec, by[clamp['mount_plate']]), spec.get('min_width_mm',10))
         frame = placement['frame']; n = np.array(frame['z']); x = np.array(frame['x']); origin = np.array(frame['origin'])
         row['frame'] = frame; row['target_contact'] = clamp['contact']
         # Probe within the actual clamp base footprint rather than assuming the spec's face elevation.

@@ -11,7 +11,8 @@ from pathlib import Path
 
 import numpy as np
 from shapely import affinity, set_precision
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, Point
+from shapely.affinity import translate
 
 
 def validate_rigid(value=None):
@@ -73,6 +74,36 @@ def write_json(path, data):
     Path(path).write_text(json.dumps(data, indent=2, allow_nan=False))
 
 
+def seat_names(spec):
+    return {d.get('seat') for d in spec.get('plates', []) if d.get('seat')}
+
+
+def plate_thickness(spec, d):
+    """Sheet thickness of one plate: the seat (base) may use base_thickness_mm; every other plate uses thickness_mm."""
+    if d['name'] in seat_names(spec) and spec.get('base_thickness_mm') is not None:
+        return float(spec['base_thickness_mm'])
+    return float(spec['thickness_mm'])
+
+
+def top_face_z(spec, d):
+    return float(d['origin'][2]) + plate_thickness(spec, d) / 2
+
+
+def is_face_contact(spec, c):
+    """Flat-on-base datum A: contact on the top face of the base (seat) or of a plate stacked on it.
+    Stops (B/C) stay on cut edges: a rib face laid along the part edge is a strip that rocks on dust."""
+    names = {d['name']: d for d in spec['plates']}
+    d = names.get(c.get('rib'))
+    if d is None or not (d['name'] in seat_names(spec) or d.get('rests_on')):
+        return False
+    if not (np.allclose(d['w'], [0, 0, 1]) and np.allclose(c['normal'], [0, 0, 1], atol=1e-9)):
+        return False
+    p = np.asarray(c['contact'], float) - np.asarray(d['origin'], float)
+    if abs(p[2] - plate_thickness(spec, d) / 2) > 1e-6:
+        return False
+    return poly(d).buffer(1e-6).covers(Point(p @ np.asarray(d['u'], float), p @ np.asarray(d['v'], float)))
+
+
 def validate_spec(spec):
     """Reject invalid frames/identities before manufacturing geometry is changed."""
     if spec.get('units') != 'mm':
@@ -85,6 +116,13 @@ def validate_spec(spec):
         raise ValueError('revision must be a nonempty string')
     if not np.isfinite(spec['thickness_mm']) or spec['thickness_mm'] <= 0:
         raise ValueError('thickness_mm must be positive')
+    if spec.get('base_thickness_mm') is not None:
+        bt = spec['base_thickness_mm']
+        if not isinstance(bt, (int, float)) or not np.isfinite(bt) or bt <= 0:
+            raise ValueError('base_thickness_mm must be positive')
+        for d in spec['plates']:
+            if d['name'] in seat_names(spec) and not np.isclose(d['origin'][2] + bt / 2, 0, atol=1e-6):
+                raise ValueError(f"{d['name']}: with base_thickness_mm the base origin z must be -{bt / 2:g} (top face at z=0)")
     names = [d['name'] for d in spec['plates']]
     if not names or len(set(names)) != len(names):
         raise ValueError('plates must have unique names')
@@ -99,6 +137,20 @@ def validate_spec(spec):
         d.setdefault('contacts', [])
         if d.get('seat') and (d['seat'] not in names or not np.allclose(d['v'], [0, 0, 1])):
             raise ValueError(f"{d['name']}: supported seated ribs require v=+Z and a known seat")
+    by = {d['name']: d for d in spec['plates']}
+    for d in spec['plates']:   # stacked plates: lie flat on another plate (spacer, low clamp mount), no tabs
+        r = d.get('rests_on')
+        if r is None:
+            continue
+        if r not in by or r == d['name'] or d.get('seat'):
+            raise ValueError(f"{d['name']}: rests_on must name another plate and cannot be combined with seat")
+        if not (np.allclose(d['w'], [0, 0, 1]) and np.allclose(by[r]['w'], [0, 0, 1])):
+            raise ValueError(f"{d['name']}: stacked plates and their support must lie flat (w=+Z)")
+        if abs((float(d['origin'][2]) - plate_thickness(spec, d) / 2) - top_face_z(spec, by[r])) > 1e-6:
+            raise ValueError(f"{d['name']}: must sit on the top face of {r}")
+        off = np.array(d['origin'][:2]) - np.array(by[r]['origin'][:2])
+        if not np.allclose(d['u'], by[r]['u']) or not poly(by[r]).buffer(1e-6).covers(translate(poly(d), *off)):
+            raise ValueError(f"{d['name']}: must lie wholly on {r} (same frame orientation)")
     contacts = spec.setdefault('contacts', [])
     cn = [c['name'] for c in contacts]
     if len(set(cn)) != len(cn):
@@ -109,7 +161,11 @@ def validate_spec(spec):
         if c.get('rib') and c['rib'] not in names:
             raise ValueError(f"{c['name']}: unknown locator")
         if c.get('rib') and abs(np.dot(c['normal'], spec['plates'][names.index(c['rib'])]['w'])) > 1e-6:
-            raise ValueError(f"{c['name']}: cut-edge contact normal must lie in the rib plane")
+            d = spec['plates'][names.index(c['rib'])]
+            waived = {w['contact'] for w in spec.get('face_contact_waivers', []) if w.get('user_quote')}
+            if not is_face_contact(spec, c) and c['name'] not in waived:   # user-quoted rib-face stop (local change)
+                raise ValueError(f"{c['name']}: cut-edge contact normal must lie in the rib plane (a face contact is allowed only "
+                                 "on the top face of the base or a stacked plate, normal +z)")
     for keys in spec.get('locating_groups', {}).values():
         if any(k not in cn for k in keys):
             raise ValueError('locating group references an unknown contact')

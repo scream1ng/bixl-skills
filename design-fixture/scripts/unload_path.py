@@ -32,6 +32,9 @@ def direction(spec, parts):
         by_shape = {v: k for k, v in spec.get('workpiece', {}).get('parts', {}).items()}
         sized = [(volume(s), by_shape.get(n.split('/')[-1])) for n, s in parts.items()]
         master = max((v, p) for v, p in sized if p)[1] if any(p for _, p in sized) else None
+    declared = spec.get('assembly_locating', {}).get('unload_direction')
+    if declared:   # user-declared straight unload (e.g. slide-out); quote kept in unload_direction_reason
+        d = np.array(declared, float); return master, d / np.linalg.norm(d)
     normals = [c['normal'] for c in spec.get('contacts', []) if c.get('part') == master
                and str(c.get('role', '')).lower() == 'primary' and c.get('constraint_role', 'fixed_datum') == 'fixed_datum']
     if not normals: return master, None
@@ -48,7 +51,7 @@ def audit(spec, shapes):
     master, d = direction(spec, parts) if parts else (None, None)
     base = {'master_part': master, 'direction': None if d is None else d.round(4).tolist(),
             'assumes': 'clamps open, sliding/removable pins withdrawn, whole workpiece moves as one',
-            'scope': 'straight-lift samples only; a clear path stays unknown, never pass'}
+            'scope': 'straight-line samples along the unload direction only; a clear path stays unknown, never pass'}
     if d is None or not obstacles:
         return {**base, 'status': 'unknown', 'collisions': [],
                 'next_action': 'Declare primary fixed_datum contacts on the master part so the unload direction is defined.'}

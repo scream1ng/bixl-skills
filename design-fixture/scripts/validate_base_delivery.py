@@ -36,7 +36,9 @@ def validate(root,*,allow_no_dxf=False,allow_supplementary=False,check_delivery_
     dxfs=[p for p in root.iterdir() if p.suffix.lower()=='.dxf' and p.is_file()]
     steps=[p for p in root.iterdir() if p.suffix.lower() in ('.step','.stp') and p.is_file()]
     pngs=[p for p in root.iterdir() if p.suffix.lower()=='.png' and p.is_file()]
-    if len(dxfs)!=1 and not (allow_no_dxf and not dxfs):errors.append('expected exactly one DXF')
+    plate_dxfs=[p for p in dxfs if not p.name.lower().endswith('-base.dxf')]
+    if len(plate_dxfs)!=1 and not (allow_no_dxf and not dxfs):errors.append('expected exactly one DXF')
+    if len(dxfs)-len(plate_dxfs)>1:errors.append('expected at most one separate base DXF')
     if len(steps)!=1:errors.append('expected exactly one STEP')
     if {p.name for p in pngs}!={'assembled.png','empty-fixture.png'}:errors.append('expected assembled.png and empty-fixture.png')
     if not allow_supplementary:
@@ -146,7 +148,7 @@ def validate(root,*,allow_no_dxf=False,allow_supplementary=False,check_delivery_
                     if im.format!='PNG' or min(im.size)<32:raise ValueError('invalid review PNG')
                     im.verify()
         except Exception as exc:errors.append(f'{p.name}: cannot validate export: {exc}')
-    for typ,files in (('dxf',dxfs),('step',steps)):
+    for typ,files in (('dxf',plate_dxfs),('step',steps)):
         if files and design['export_files'].get(typ)!=files[0].name:errors.append(f'{typ}: export filename does not match manifest')
     return errors
 

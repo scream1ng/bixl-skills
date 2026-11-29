@@ -14,7 +14,7 @@
     "user_supplied_step_sha256": "688c0e0052d15b284833a0803b773a04c4bb295475c93981a5eacd363c0d6612",
     "step_units": "mm",
     "step_solid_count": 14,
-    "note": "Exact user-supplied 14-component STEP is bundled. Its saved pose is tilted and is not a verified closed operating pose."
+    "note": "Exact user-supplied 14-component STEP is bundled. Its saved pose is tilted and is not a verified closed operating pose. v1.10.1 bundles a copy with the spindle set moved to the arm slot end; user_supplied_step_sha256 is the original file."
   },
   "canonical_frame": {
     "origin": "centre of the base front edge on the mounting plane",
@@ -173,7 +173,7 @@
   },
   "asset": {
     "file": "assets/hardware/GH-201-B.step",
-    "sha256": "688c0e0052d15b284833a0803b773a04c4bb295475c93981a5eacd363c0d6612",
+    "sha256": "8043750bd75f1285e05be73c050aca44c0b3146359bdbe31f277079cc28243ac",
     "components": [
       "NAUO1",
       "NAUO2",
@@ -220,16 +220,17 @@
     "operating_pose_status": "unknown",
     "spindle_tilt_from_mount_normal_deg": 24.52782746775118,
     "pad_contact_canonical_mm": [
-      41.75241711918171,
+      55.853,
       0,
-      19.555287293271522
+      25.99
     ],
     "pad_outward_normal_canonical": [
       0.41513514456933226,
       0,
       -0.9097597549591868
     ],
-    "note": "Canonical transform is rigid, measured from base mounting plane raw Y=-2, front X=0, centre raw Z=-17.5201010126775. Preserve all occurrence placements. Do not rotate the entire clamp to make its spindle vertical."
+    "note": "Canonical transform is rigid, measured from base mounting plane raw Y=-2, front X=0, centre raw Z=-17.5201010126775. Preserve all occurrence placements. Do not rotate the entire clamp to make its spindle vertical.",
+    "spindle_position_note": "v1.10.1: spindle, pad, 2 nuts and 2 washers (NAUO10-14) slid 15.5 mm along the arm slot to its outer end (spindle axis on the slot end radius). Visual change only: placement still uses closed_geometry.placement_reach_mm. All other components are as supplied."
   },
   "mount_height_policy": {
     "default_offset_mm": 0.0,

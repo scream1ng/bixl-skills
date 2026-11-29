@@ -41,6 +41,9 @@ def named_sections(spec, tabs):
     for c in spec["contacts"]:
         if not c.get("rib"):
             continue
+        from fixture_common import is_face_contact
+        if is_face_contact(spec, c) or c['name'] in {w['contact'] for w in spec.get('face_contact_waivers', []) if w.get('user_quote')}:   # flat-on-base datum or user-waived rib-face stop (local change): no finger to screen
+            continue
         d = by[c["rib"]]
         o, U, V = (np.array(d[k]) for k in ("origin", "u", "v"))
         p, n = np.array(c["contact"]) - o, np.array(c["normal"],float)
