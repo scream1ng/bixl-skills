@@ -12,7 +12,7 @@ Backwell IXL assistant skills. Each [release](../../releases) carries one skill 
 | [draft-icl-v1.2](../../releases/download/draft-icl-v1.2/draft-icl-v1.2.zip) | Inspection check list (ICL) on the company Excel form |
 | [draft-pfc-v1.2](../../releases/download/draft-pfc-v1.2/draft-pfc-v1.2.zip) | Process flow chart (PFC) from a D365 BOM |
 | [draft-sop-v1.0](../../releases/download/draft-sop-v1.0/draft-sop-v1.0.zip) | Picture-first SOP on the IXL Word template |
-| [cad-compare-v0.0](x) | What changed between two STEP revisions, as an HTML report |
+| [cad-compare-v1.0](../../releases/download/cad-compare-v1.0/cad-compare-v1.0.zip) | What changed between two STEP revisions, as an HTML report |
 
 ## design-fixture
 
