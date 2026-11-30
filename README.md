@@ -78,10 +78,14 @@ A D365 BOM or the draft calc parts table (spreadsheet or screenshot) in, plus op
 
 [SKILL.md](draft-sop/SKILL.md) · needs `python-docx` and `Pillow`; `--render` uses LibreOffice
 
+![Workflow](sop-flow.svg)
+
 Photos in, one dressed photo per step with red marks and numbered callouts, one line of text (≤10 words). `sop.py prep` dresses photos (turn, level, crop, light) and writes a 0.1 grid copy for placing marks. `preview` writes a self-contained HTML with comment pins. `export` only runs on recorded approval and fills the 12 IXL templates via the BIXL Studio engine, with annotations as native Word shapes you can edit.
 
 ## cad-compare
 
 [SKILL.md](cad-compare/SKILL.md) · the engine `scripts/cadcmp.py` is embedded in SKILL.md and written out on first use; needs `cadquery-ocp` 8.x, `vtk`, `numpy`, `Pillow`, `scipy` (`playwright` optional, for screenshots)
+
+![Workflow](compare-flow.svg)
 
 Two STEP files in (old and new), one self-contained HTML report out: old on the left in red, an overlay in the middle, new on the right in green, with balloons and an old | feature | new table for each changed part. Bodies are matched by position, size and volume. Changes are measured with exact OCP booleans and cylinder faces: envelope, holes added, removed, resized or moved, material added or removed. Part names and row wording are edited in `edits.json` and the report is re-run, never hand-edited. Bend radius or angle, threads, embosses, material specs and metadata are not detected and are reported as not checked.
