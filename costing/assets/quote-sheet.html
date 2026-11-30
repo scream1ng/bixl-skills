@@ -63,6 +63,7 @@ td.on{background:#fbe9ec}
 .note{color:var(--mut);font-size:12px;margin:6px 0 0}
 ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
+.rev{border-left:4px solid var(--ink);background:var(--soft);padding:7px 12px;margin-top:10px;font-size:12.5px}.rev b{display:block;margin-bottom:2px}.rev ul{margin:2px 0 0}
 .warn{border-left:4px solid var(--red);background:#fbe9ec;padding:7px 12px;margin-top:10px;font-size:12.5px}
 @media (max-width:760px){.top,.blk{grid-template-columns:1fr}.blk>div:first-child,.top .pic{max-width:300px}.hd{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:3.5px 5px}}
 @media print{@page{size:A4;margin:9mm}body{background:#fff;font-size:10.5px}.bar{display:none}.wrap{padding:0;max-width:none}
@@ -116,6 +117,7 @@ function cover(V){
   h+=`<div class="big"><div class="s"><span>${pv?'Provisional sell':'Sell'} per ${e(U)}</span><b>${m(V.sell)}</b></div><div><span>${pv?'Known cost':'Cost'} per ${e(U)}</span><b>${m(V.cost)}</b></div><div><span>Batch sell</span><b>${m(V.bsell)}</b></div></div>`;
   h+=`<div class="scroll"><table><thead><tr><th>Per ${e(U)}</th><th>Qty</th><th>Cost</th><th>Sell</th></tr></thead><tbody>${V.roll.map(r=>`<tr><td>${e(r.name)}</td><td>${r.n}</td><td>${m(r.cost)}</td><td>${m(r.sell)}</td></tr>`).join('')}<tr class="t"><td>${e(M.title)}</td><td></td><td>${m(V.cost)}</td><td>${m(V.sell)}</td></tr></tbody></table></div>`;
   h+=`<div class="scroll"><table><thead><tr><th>Batch, ${e(UP)}</th><th>Cost / ${e(U)}</th><th>Sell / ${e(U)}</th><th>Batch cost</th><th>Batch sell</th><th>Sheets</th></tr></thead><tbody>${Object.values(Q.views).map(d=>{const o=d.Q==V.Q?' class="on"':'';return `<tr><td${o}>${d.Q}</td><td${o}>${m(d.cost)}</td><td${o}><b>${m(d.sell)}</b></td><td${o}>${m(d.bcost)}</td><td${o}>${m(d.bsell)}</td><td${o}>${d.sheets||''}</td></tr>`}).join('')}</tbody></table></div>`;
+  if(M.review&&M.review.length)h+=`<div class="rev"><b>Design review of the customer's files</b><ul>${M.review.map(n=>`<li>${e(n)}</li>`).join('')}</ul></div>`;
   if(V.unpriced.length)h+=`<div class="warn">Unpriced, not included: ${V.unpriced.map(e).join(', ')}. Totals are known costs only.</div>`;
   return h+'</section>';
 }

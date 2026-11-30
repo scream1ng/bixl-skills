@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CONFIG = json.loads((HERE.parent / 'references/rates.json').read_text())
 TEMPLATE = HERE.parent / 'assets/quote-sheet.html'
-META_KEYS = {'unit_plural', 'title', 'customer', 'date', 'revision', 'material', 'unit_label', 'default_quantity', 'header',
+META_KEYS = {'review', 'unit_plural', 'title', 'customer', 'date', 'revision', 'material', 'unit_label', 'default_quantity', 'header',
              'parts', 'notes', 'warning', 'currency'}
 PART_KEYS = {'desc', 'spec', 'image', 'nest_svg', 'nest_json'}
 
@@ -174,6 +174,9 @@ def render(qres, meta, out):
     for cid, p in meta.get('parts', {}).items():
         if set(p) - PART_KEYS:
             raise ValueError(f'Unknown fields for part {cid}: {sorted(set(p) - PART_KEYS)}')
+    rv = meta.get('review')
+    if rv is not None and not (isinstance(rv, list) and all(isinstance(x, str) and x.strip() for x in rv)):
+        raise ValueError('review must be a list of plain-language notes')
     views = {q: view(int(q), e, meta) for q, e in qres['quantities'].items()}
     imgs, nests = {}, {}
     for cid, p in meta.get('parts', {}).items():
@@ -181,7 +184,7 @@ def render(qres, meta, out):
             imgs[cid] = data_uri(p['image'])
         if p.get('nest_svg') and p.get('nest_json'):
             nests[cid] = nest_thumb(p['nest_svg'], p['nest_json'], cid)
-    blob = {'meta': {k: meta.get(k) for k in ('title', 'customer', 'date', 'revision', 'material', 'unit_label', 'unit_plural', 'header',
+    blob = {'meta': {k: meta.get(k) for k in ('title', 'customer', 'date', 'revision', 'material', 'unit_label', 'unit_plural', 'header', 'review',
                                               'notes', 'warning', 'currency')},
             'parts': {cid: {k: p.get(k) for k in ('desc', 'spec')} for cid, p in meta.get('parts', {}).items()},
             'views': views, 'img': imgs, 'nest': nests, 'scenarios': qres.get('scenarios', []),

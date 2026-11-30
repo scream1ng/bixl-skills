@@ -1,6 +1,6 @@
 ---
 name: costing
-description: v1.4 · Estimate sheet-metal fabrication cost from uploaded PDF drawings, drawing images or CAD and deliver an HTML quote sheet (one tab per assembly, isometric and nest pictures, setup/run/material per component, price breaks) with per-component raw material, laser cutting, bending, setup hours, pieces per hour, welding, finishing and assembly totals. Use when a user drops a drawing for costing, requests a manufacturing estimate, wants process and material cost breakdowns, or asks to see the saved material list, laser cut technology list or hourly resource rates.
+description: v1.5 · Estimate sheet-metal fabrication cost from uploaded PDF drawings, drawing images or CAD and deliver an HTML quote sheet (one tab per assembly, isometric and nest pictures, setup/run/material per component, price breaks, design review of customer STEP files) with per-component raw material, laser cutting, bending, setup hours, pieces per hour, welding, finishing and assembly totals. Use when a user drops a drawing for costing, requests a manufacturing estimate, wants process and material cost breakdowns, or asks to see the saved material list, laser cut technology list or hourly resource rates.
 ---
 
 # Costing
@@ -47,7 +47,7 @@ The user picks a mode in plain words ("summary", "breakdown", "nest"; `/costing 
 
 Read each reference file at the step that first needs it, once.
 
-1. Read `estimating.md`, then the drawing (text and every sheet visually) and reconcile the BOM. For a STEP-only input, run `scripts/step_geometry.py` first. With STEP, also render one picture per make component and per assembly: `scripts/iso_view.py PART.step --out PART.jpg` (pass `--colours` so parts of an assembly differ).
+1. Read `estimating.md`, then the drawing (text and every sheet visually) and reconcile the BOM. For a STEP-only input, run `scripts/step_geometry.py` first. With STEP, also render one picture per make component and per assembly: `scripts/iso_view.py PART.step --out PART.jpg` (pass `--colours` so parts of an assembly differ), and run the design review `scripts/dfm_check.py PART.step` on every customer file (`estimating.md` "Design review of customer files").
 2. Read `rates.json`. For laser work, read `laser-timing.md` and matching `laser-technology.json` entries before building the laser cycle. State the quantities (the customer's, else 50/100/500 with 100 provisional) and build a route per component, then assembly operations once, structured as the shop builds it (`estimating.md` "Assemblies").
 3. Read `material-pricing.md` and `ixl-material-baseline.json`. Price material; estimate yield per `estimating.md` (true-shape `scripts/nest.py … --svg nest/<part>` when STEP outlines exist, else dimensioned flat envelopes).
 4. Read `calculator-contract.md`. Write the quote file (schema-2 `base` without quantity, `stock` groups for sheet parts, `scenarios`) and run `python3 scripts/quote.py QUOTE.json --out QUOTE_RESULT.json`; it runs `calculate.py` at every quantity. It must succeed before every costing report and follow-up costing revision (saved-list lookups are exempt); verify totals and margin from its output. Put low/high scenarios required by `estimating.md` in `scenarios`.
@@ -57,7 +57,7 @@ Read each reference file at the step that first needs it, once.
 
 ## Setup and messages
 
-`calculate.py`, `compare.py`, `quote.py` and `render_report.py` are standard library. STEP geometry, nesting and `iso_view.py` need `scripts/requirements.txt` (the CAD engine): before installing, tell the user it takes about a minute. If it cannot install (no network), say so plainly and continue from the drawing with dimensioned flat envelopes.
+`calculate.py`, `compare.py`, `quote.py` and `render_report.py` are standard library. STEP geometry, nesting, `iso_view.py` and `dfm_check.py` need `scripts/requirements.txt` (the CAD engine): before installing, tell the user it takes about a minute. If it cannot install (no network), say so plainly and continue from the drawing with dimensioned flat envelopes.
 
 Report a script error or warning as one plain sentence plus the next action, never raw output or internal field names.
 

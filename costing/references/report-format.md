@@ -9,7 +9,7 @@ Every costing produces an HTML quote sheet, built with `scripts/quote.py` and `s
 - **Each step:** isometric picture (`scripts/iso_view.py`, from STEP), a small nest thumbnail under it for laser parts (`nest.py --svg`; no picture without true STEP outlines), one table: PRODUCTION rows (Setup then Run per work centre), then MATERIAL (BIXL number, pcs/sheet, $/sheet) or COMPONENTS (step reference or "bought", qty, $ each).
 - **Columns:** Operation · Work centre · Setup h / Parts per h · Labour rate · Overhead rate · $ each. One combined column: setup rows show hours, run rows show parts per hour, both without unit text.
 - **Laser:** "Run Laser, incl. sheet load/unload"; the step's sub-line shows program seconds + handling share per part.
-- **Summary:** sell/cost per unit, roll-up per sub-assembly × count, price-break table with sheets bought, unpriced items.
+- **Summary:** sell/cost per unit, roll-up per sub-assembly × count, price-break table with sheets bought, design review of the customer's files (from `dfm_check.py`, via meta `review`), unpriced items.
 - **Basis:** scenarios, notes, absorbed inspection and effective margin, and every costed line's basis (collapsed).
 
 Check the page before sending: open it, step through every tab and quantity, look at every nest thumbnail and isometric, check mobile width has no sideways scroll and that print gives one A4 page per tab. Send it with SendUserFile. In chat give only: sell and cost per unit at each quantity (one short table), the sub-assembly split, and the few assumptions most likely to move the price. Use the Markdown tables below only when the user asks for the breakdown in chat.
