@@ -1,6 +1,6 @@
 ---
 name: design-engineer
-description: v1.7 · Develop product ideas, photographs, sketches, drawings, or existing STEP parts into detailed visual models or dimensioned CAD. Use for reference-based modeling, product form development, parts and assemblies, and iterative CAD previews. Supports build123d for solid CAD and Blender for visual modeling and rendering. Not for weld or checking fixtures (use design-fixture) or shop drawings of existing sheet-metal parts (use draft-drawing).
+description: v1.8 · Develop product ideas, photographs, sketches, drawings, or existing STEP parts into detailed visual models or dimensioned CAD, including bent sheet-metal parts with flat patterns and shop corner-relief checks. Use for reference-based modeling, product form development, parts and assemblies, and iterative CAD previews. Supports build123d for solid CAD and Blender for visual modeling and rendering. Not for weld or checking fixtures (use design-fixture) or shop drawings of existing sheet-metal parts (use draft-drawing).
 ---
 
 # Design Engineer
@@ -67,6 +67,7 @@ Choose the reconstruction workflow from the evidence as well as the requested ou
 | User's result | Route | Guidance |
 |---|---|---|
 | Dimensioned part, mechanical assembly, editable solids, STEP | Parametric solid CAD, normally build123d | [cad-modeling.md](references/cad-modeling.md) |
+| Bent sheet-metal part, laser blank, folded weldment, flat pattern / DXF | `scripts/sheet_metal.py` on build123d | [sheet-metal.md](references/sheet-metal.md) (read before modelling) |
 | Reference-matched appearance, sculpted form, scene, rendered image | Visual modeling, normally Blender | [visual-modeling.md](references/visual-modeling.md) |
 | Accurate interfaces plus a styled enclosure or presentation render | CAD for functional geometry; CAD surfaces or Blender for styling as appropriate | Read both; establish which body is authoritative |
 
@@ -110,7 +111,7 @@ Read [review-and-delivery.md](references/review-and-delivery.md). Run both appli
 - **Appearance:** silhouette, proportions, feature placement, surface continuity, perspective, and requested lighting/materials.
 - **Mechanical layout** (assemblies, and housings around bought components): component orientations, functional paths, wasted space, support and retention, installation and service access, and whether the body suits the layout. Run it on the preliminary CAD before the proposal board, and again at structure; see [Mechanical layout review](references/review-and-delivery.md#mechanical-layout-review). Matching the agreed spec does not pass this check: a correctly placed part can still face the wrong way.
 - **Motion** (anything that moves, folds, slides or adjusts): pose the CAD in each operating position and through its travel. In every position check clearance or intended contact, stops and retention, and stability or load path. Show every position from posed CAD, never from a generated image.
-- **Process:** check the rules of the proposed manufacturing process that shape geometry (e.g. build orientation and supports, overhangs, minimum walls, tool access, draft, bend allowances, assembly clearances) on the preliminary CAD before the proposal, and again on the final CAD. If no process is stated, propose one in stage 1 rather than leaving it unchecked.
+- **Process:** check the rules of the proposed manufacturing process that shape geometry (e.g. build orientation and supports, overhangs, minimum walls, tool access, draft, bend allowances, assembly clearances) on the preliminary CAD before the proposal, and again on the final CAD. If no process is stated, propose one in stage 1 rather than leaving it unchecked. For sheet metal, `part.check()` from `scripts/sheet_metal.py` must report 0 issues for every part at both points (corner relief at every bend end, bend spacing, holes near bends, minimum flange, flat vs solid; [sheet-metal.md](references/sheet-metal.md)); then look at a close-up of each corner type in the formed part.
 
 Inspect a rendered image or actual preview; a successful build or export is not a visual check. Identify the highest-impact discrepancy, change the smallest relevant parameter set, then inspect again. Recheck geometry affected by each revision. Handle camera mismatch before distorting correct CAD to fit a photograph.
 

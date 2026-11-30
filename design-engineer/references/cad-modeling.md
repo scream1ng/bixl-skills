@@ -52,6 +52,8 @@ Use tolerances suited to the feature and agreed specification; do not apply a un
 
 Evaluate overlaps and gaps per intended relationship: separate, touching, joined, or intentionally penetrating. A positive overlap can be correct for material being fused and wrong between moving parts. Explain an unresolved result rather than converting it to a pass.
 
+Sheet-metal parts follow [sheet-metal.md](sheet-metal.md) and are built with `scripts/sheet_metal.py`; their `check()` result is part of the process check.
+
 For process-specific work, check the requirements actually agreed: for example minimum wall thickness, tool access, bend allowances, draft, or moving clearances. Identify methods and unchecked areas. Do not imply a generic solid validator covers these.
 
 If a boolean or fillet fails, inspect the operands, feature size, and offending region, then simplify or change the construction. Never fix a failed check by silently loosening the agreed requirement.
