@@ -22,8 +22,8 @@ from calculate import calculate, fields, number, text  # noqa: E402
 
 CONFIG = json.loads((Path(__file__).resolve().parent.parent / 'references/rates.json').read_text())
 STOCK_REQUIRED = ('id', 'description', 'sheet_price', 'sheet_size_mm', 'price_basis', 'parts')
-STOCK_OPTIONAL = ('material_no', 'moq_sheets', 'handling_minutes', 'laser_resource', 'setup_h_per_program',
-                  'programs', 'yield_basis')
+STOCK_OPTIONAL = ('material_no', 'moq_sheets', 'handling_minutes', 'laser_resource', 'setup_h_per_part',
+                  'yield_basis')
 
 
 def cumulative(components):
@@ -56,7 +56,7 @@ def build(spec, q, overrides=None):
         price = number(st['sheet_price'], 'sheet_price')
         minutes = number(st.get('handling_minutes', CONFIG.get('laser_sheet_handling_minutes_default', 10)), 'handling_minutes')
         res = st.get('laser_resource', 'laser')
-        setup_h = number(st.get('setup_h_per_program', 0.25), 'setup_h_per_program')
+        setup_h = number(st.get('setup_h_per_part', 0.25), 'setup_h_per_part')
         parts = st['parts']
         if not isinstance(parts, dict) or not parts:
             raise ValueError(f'Stock {sid} needs parts')
@@ -100,15 +100,14 @@ def build(spec, q, overrides=None):
             'procurement': {'sheet_price': price, 'consumed_sheet_equivalents': consumed, 'purchase_sheets': sheets,
                             'basis': f"Whole sheets for this batch; listed MOQ {st.get('moq_sheets', 'unknown')} sheets"}})
         if laser_parts:
-            progs = st.get('programs', min(len(laser_parts), sheets))
-            number(progs, 'programs', positive=True, integer=True)
+            progs = len(laser_parts)
             cost = progs * setup_h * rate(res)
             share = {cid: 1 / len(laser_parts) for cid in laser_parts}
             fix = 1 - sum(share.values()); share[laser_parts[0]] += fix
             data['rows'].append({
                 'id': f'{sid}-laser-setup', 'name': 'Laser', 'kind': 'shared_batch', 'category': 'component_processing',
                 'allocations': share, 'charge_scope': f'{sid}-laser-setup',
-                'basis': f'{setup_h:g} h per program x {progs} programs (part numbers, capped at sheets in the batch), shared equally',
+                'basis': f'{setup_h:g} h laser setup per part number per run x {progs} part numbers, like the press brake',
                 'batch_cost': cost, 'setup_batch_cost': cost})
             display['setup_rows'][f'{sid}-laser-setup'] = {'resource': res, 'hours_total': progs * setup_h,
                                                            'shares': share, 'label': 'Laser'}

@@ -42,6 +42,15 @@ def rates(row):
     return row.get('hourly_rate'), None
 
 
+def res_key(row):
+    return row['resource'] if row.get('resource') in CONFIG['resources'] else 'rate:' + str(row.get('hourly_rate'))
+
+
+def per(cost, base):
+    """Factor the page multiplies by an adjustable input (rate, hours or sheet price) to rebuild the cost."""
+    return cost / base if base else None
+
+
 def data_uri(path):
     p = Path(path)
     mime = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png'}.get(p.suffix.lower())
@@ -90,23 +99,32 @@ def view(q, entry, meta):
                 lab, oh = rates(row)
                 g = grp(row.get('resource', 'rate:' + str(row.get('hourly_rate'))))
                 name = op_label(row['name'])
+                rk, rt = res_key(row), (lab or 0) + (oh or 0)
                 if row['setup_batch_cost'] > 0:
-                    g['setup'].append({'op': 'Setup ' + re.split(r' × |,', name)[0], 'wc': wc(row.get('resource')), 'val': row['setup_h'] * row['setup_count'],
-                                       'kind': 'setup', 'lab': lab, 'oh': oh, 'cost': row['setup_batch_cost'] / u})
+                    sh = row['setup_h'] * row['setup_count']
+                    g['setup'].append({'op': 'Setup ' + re.split(r' × |,', name)[0], 'wc': wc(row.get('resource')), 'val': sh,
+                                       'kind': 'setup', 'lab': lab, 'oh': oh, 'cost': row['setup_batch_cost'] / u,
+                                       'res': rk, 'k': row['id'], 'f': per(row['setup_batch_cost'] / u, sh * rt)})
                 note = ', incl. sheet load/unload' if 'sheet_load_unload' in row['cycle_seconds'] else ''
                 g['run'].append({'op': 'Run ' + name + note, 'wc': wc(row.get('resource')), 'val': row['pcs_per_h'], 'kind': 'run',
-                                 'lab': lab, 'oh': oh, 'cost': row['run_batch_cost'] / u, 'row': row['id']})
+                                 'lab': lab, 'oh': oh, 'cost': row['run_batch_cost'] / u, 'row': row['id'],
+                                 'res': rk, 'f': per(row['run_batch_cost'] / u, rt)})
             elif row['kind'] == 'shared_batch' and row['id'] in disp['setup_rows']:
                 d = disp['setup_rows'][row['id']]; res = d['resource']; rr = CONFIG['resources'][res]
-                grp(res)['setup'].insert(0, {'op': 'Setup ' + d['label'], 'wc': wc(res), 'val': d['hours_total'] * d['shares'][cid],
-                                            'kind': 'setup', 'lab': rr['labour_per_hour'], 'oh': rr['machine_per_hour'], 'cost': cost})
+                sh = d['hours_total'] * d['shares'][cid]
+                grp(res)['setup'].insert(0, {'op': 'Setup ' + d['label'], 'wc': wc(res), 'val': sh,
+                                            'kind': 'setup', 'lab': rr['labour_per_hour'], 'oh': rr['machine_per_hour'], 'cost': cost,
+                                            'res': res, 'k': row['id'] + '|' + cid,
+                                            'f': per(cost, sh * (rr['labour_per_hour'] + rr['machine_per_hour']))})
             elif row['kind'] == 'shared_batch' and row['category'] == 'material' and cid in disp['stock']:
                 s = disp['stock'][cid]
                 mat.append({'d': s['description'], 'num': ('BIXL ' + s['material_no']) if s.get('material_no') else '',
-                            'q': f"{s['per_sheet']} pcs/sheet", 'u': f"${s['sheet_price']:,.2f} /sheet", 'cost': cost})
+                            'q': f"{s['per_sheet']} pcs/sheet", 'u': f"${s['sheet_price']:,.2f} /sheet", 'cost': cost,
+                            'st': s['stock_id'], 'price': s['sheet_price'], 'f': per(cost, s['sheet_price'])})
             elif row['kind'] == 'material':
                 mat.append({'d': row['name'], 'num': '', 'q': f"{row['parts_per_sheet']} pcs/sheet",
-                            'u': f"${row['sheet_price']:,.2f} /sheet", 'cost': cost})
+                            'u': f"${row['sheet_price']:,.2f} /sheet", 'cost': cost,
+                            'st': 'row:' + row['id'], 'price': row['sheet_price'], 'f': per(cost, row['sheet_price'])})
             elif row['kind'] == 'fixed' and row['category'] == 'material':
                 mat.append({'d': row['name'], 'num': '', 'q': '1', 'u': f"${row['unit_price']:,.2f} each", 'cost': cost})
             else:
@@ -151,16 +169,24 @@ def view(q, entry, meta):
         top = p['blocks'][-1]
         top['sell'] = top['total'] / (1 - margin)
         top['sell_root'] = top['sell'] * top['per_root']
-    roll = [{'name': bom[k]['name'], 'n': bom[k]['units_per_assembly'], 'cost': bom[k]['per_assembly'],
+    roll = [{'id': k, 'name': bom[k]['name'], 'n': bom[k]['units_per_assembly'], 'cost': bom[k]['per_assembly'],
              'sell': bom[k]['per_assembly'] / (1 - margin)} for k in kids[root]]
     own_root = bom[root]['own_batch_cost'] / q
     if own_root > 1e-9:
         roll.append({'name': 'Final assembly and dispatch', 'n': 1, 'cost': own_root, 'sell': own_root / (1 - margin)})
+    if not math.isclose(sum(x['cost'] for x in roll), r['per_assembly'], abs_tol=0.005):
+        raise ValueError('Roll-up rows do not add to the calculator cost per unit')
+    absorbed = []
+    for row in rows:
+        if row.get('absorbed_in_margin') and row.get('batch_cost') is not None:
+            lab, oh = rates(row) if row['kind'] == 'process' else (None, None)
+            rt = (lab or 0) + (oh or 0)
+            absorbed.append({'cost': row['batch_cost'] / q, 'res': res_key(row) if rt else None, 'f': per(row['batch_cost'] / q, rt) if rt else None})
     sheets = list(disp.get('sheets', {}).values())
     proc = r['procurement']
     return {'Q': q, 'cost': r['per_assembly'], 'sell': r['selling_per_assembly'], 'bcost': r['batch_cost'],
             'bsell': r['selling_batch'], 'profit': r['profit_per_assembly'], 'margin': margin,
-            'absorbed': r['absorbed_per_assembly'], 'eff': r['effective_margin'], 'status': r['status'],
+            'absorbed': r['absorbed_per_assembly'], 'abs': absorbed, 'eff': r['effective_margin'], 'status': r['status'],
             'unpriced': [row['name'] for row in rows if row.get('unpriced')],
             'sheets': sum(s['purchase_sheets'] for s in sheets) if sheets else sum(p.get('whole_sheets_required', 0) for p in proc),
             'roll': roll, 'pages': pages,
@@ -178,6 +204,19 @@ def render(qres, meta, out):
     if rv is not None and not (isinstance(rv, list) and all(isinstance(x, str) and x.strip() for x in rv)):
         raise ValueError('review must be a list of plain-language notes')
     views = {q: view(int(q), e, meta) for q, e in qres['quantities'].items()}
+    res, stock = {}, {}
+    def lines(v):
+        for p in v['pages']:
+            for b in p['blocks']:
+                yield from b['prod']; yield from b['mat']
+    for v in views.values():
+        for x in list(lines(v)) + v['abs']:
+            if x.get('res') and x['res'] not in res:
+                c = CONFIG['resources'].get(x['res'])
+                res[x['res']] = ({'name': c['name'], 'lab': c['labour_per_hour'], 'oh': c['machine_per_hour']} if c else
+                                 {'name': 'Hourly rate', 'lab': float(x['res'][5:]), 'oh': None})
+            if x.get('st'):
+                stock[x['st']] = {'name': x['d'], 'price': x['price']}
     imgs, nests = {}, {}
     for cid, p in meta.get('parts', {}).items():
         if p.get('image'):
@@ -187,7 +226,7 @@ def render(qres, meta, out):
     blob = {'meta': {k: meta.get(k) for k in ('title', 'customer', 'date', 'revision', 'material', 'unit_label', 'unit_plural', 'header', 'review',
                                               'notes', 'warning', 'currency')},
             'parts': {cid: {k: p.get(k) for k in ('desc', 'spec')} for cid, p in meta.get('parts', {}).items()},
-            'views': views, 'img': imgs, 'nest': nests, 'scenarios': qres.get('scenarios', []),
+            'views': views, 'res': res, 'stock': stock, 'img': imgs, 'nest': nests, 'scenarios': qres.get('scenarios', []),
             'start': str(meta.get('default_quantity', next(iter(views))))}
     if blob['start'] not in views:
         raise ValueError('default_quantity must be one of the quoted quantities')

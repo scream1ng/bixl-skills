@@ -64,16 +64,23 @@ td.on{background:#fbe9ec}
 ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 .rev{border-left:4px solid var(--ink);background:var(--soft);padding:7px 12px;margin-top:10px;font-size:12.5px}.rev b{display:block;margin-bottom:2px}.rev ul{margin:2px 0 0}
+.in{font:inherit;color:inherit;text-align:right;width:4.6em;padding:0 3px;margin-left:1px;border:1px dashed #b9bdc3;border-radius:3px;background:#fffdf3}
+.in:focus{outline:2px solid var(--red);border-color:transparent}.in.chg{background:#fde7b0;border-style:solid;border-color:#d9a400}
+.in.n{width:2.2em;margin-right:3px}
+.per{background:var(--red);color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;padding:1px 7px;border-radius:3px;margin-right:auto}
+.adj{background:#d9a400;color:#000;border:0;border-radius:4px;padding:6px 10px;font:inherit;font-weight:700;cursor:pointer}
+.adj[hidden]{display:none}.hint{font-size:11.5px;color:var(--mut);margin:4px 0 0}
 .warn{border-left:4px solid var(--red);background:#fbe9ec;padding:7px 12px;margin-top:10px;font-size:12.5px}
 @media (max-width:760px){.top,.blk{grid-template-columns:1fr}.blk>div:first-child,.top .pic{max-width:300px}.hd{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:3.5px 5px}}
 @media print{@page{size:A4;margin:9mm}body{background:#fff;font-size:10.5px}.bar{display:none}.wrap{padding:0;max-width:none}
  .page,.page[hidden]{display:block;border:0;border-top:3px solid #000;margin:0;padding:6px 0 0;break-before:page}.page.cover{break-before:auto}
  .page.sz{zoom:.74}.blk{grid-template-columns:120px minmax(0,1fr);padding:6px 0;gap:10px;break-inside:avoid}.top{grid-template-columns:200px minmax(0,1fr)}
- th,td{padding:1.5px 5px}h2{font-size:17px}.big b{font-size:19px}.big .s b{font-size:24px}tr.sell td{font-size:13px}details{display:none}}
+ th,td{padding:1.5px 5px}h2{font-size:17px}.big b{font-size:19px}.big .s b{font-size:24px}tr.sell td{font-size:13px}details{display:none}
+ .in,.in.chg{border:0;background:none;width:auto;padding:0}.hint{display:none}}
 </style>
 </head>
 <body>
-<div class="bar"><b id="bt"></b><nav class="tabs" role="tablist" aria-label="Report pages" id="tabs"></nav><span class="sp"></span><span id="ql">Batch</span><div class="seg" role="group" aria-labelledby="ql" id="seg"></div></div>
+<div class="bar"><b id="bt"></b><nav class="tabs" role="tablist" aria-label="Report pages" id="tabs"></nav><span class="sp"></span><button class="adj" id="reset" hidden title="Return every adjusted value to the saved estimate">Adjusted · Reset</button><span id="ql">Batch</span><div class="seg" role="group" aria-labelledby="ql" id="seg"></div></div>
 <div class="wrap" id="root"></div>
 <script>
 const Q=/*QUOTE*/null;
@@ -83,17 +90,53 @@ const m=v=>v==null?'<span class="up">Unpriced</span>':'$'+v.toLocaleString('en-A
 const hrs=v=>Math.abs(v*100-Math.round(v*100))<1e-6?v.toFixed(2):v.toFixed(3);
 const M=Q.meta,U=M.unit_label||'assembly',UP=M.unit_plural||(/[^aeiou]y$/.test(U)?U.slice(0,-1)+'ies':U+'s');
 let TAB=null,QTY=Q.start;
+// Adjustable inputs: setup hours, parts per hour and operators per line, $/sheet per stock, margin.
+// Work-centre rates stay as saved; operators multiply the labour rate. Parts per hour is kept as a factor on the
+// saved rate, so laser runs (whose rate includes a quantity-dependent sheet-handling share) scale at every batch size. Not saved; reload resets.
+const A0=()=>({margin:null,setup:{},pcs:{},crew:{},price:{}});let A=A0();
+const PR=k=>A.price[k]??Q.stock[k].price;
+const MG0=Q.views[Q.start].margin,MG=()=>A.margin??MG0;
+const sum=a=>a.reduce((t,x)=>t+(x==null?0:x),0);
+const RT=k=>(Q.res[k].lab||0)+(Q.res[k].oh||0);
+const LK=o=>o.kind==='setup'?'s|'+o.k:'r|'+o.row;
+function calc(V){
+  const mg=MG(),tot={},pages=[],chg=[];
+  for(const p of V.pages){const bl=[];
+    for(const b of p.blocks){
+      const prod=b.prod.map(o=>{if(o.cost==null||!o.res||o.f==null)return o;
+        const lk=LK(o),n=A.crew[lk]??1,rt=(o.lab||0)*n+(o.oh||0),x={...o,lk,crew:n,v0:o.val};
+        if(o.kind==='setup'){x.val=A.setup[o.k]??o.val;x.cost=x.val*rt*o.f}
+        else{const k=A.pcs[o.row]??1;x.val=o.val*k;x.cost=rt*o.f/k}
+        if(Math.abs(x.val-o.val)>1e-9)chg.push(`${b.name} · ${o.op}: ${o.kind==='setup'?hrs(o.val)+' → '+hrs(x.val)+' h':o.val.toFixed(1)+' → '+x.val.toFixed(1)+' pcs/h'}`);
+        if(n!==1)chg.push(`${b.name} · ${o.op}: ${n} operators`);
+        return x});
+      const mat=b.mat.map(x=>x.st&&x.f!=null?{...x,price:PR(x.st),cost:PR(x.st)*x.f}:x);
+      const comps=b.comps.map(c=>{const u=tot[c.id]??c.u;return{...c,u,cost:u*c.q}});
+      const total=sum(prod.map(x=>x.cost))+sum(mat.map(x=>x.cost))+sum(comps.map(x=>x.cost));
+      tot[b.id]=total;bl.push({...b,prod,mat,comps,total});}
+    const t=bl[bl.length-1];t.sell=t.total/(1-mg);t.sell_root=t.sell*t.per_root;pages.push({...p,blocks:bl});}
+  if(A.margin!=null)chg.unshift(`margin ${fx(MG0*100,2)}% → ${fx(A.margin*100,2)}%`);
+  for(const[k,v]of Object.entries(A.price))chg.push(`${Q.stock[k].name}: $${Q.stock[k].price.toFixed(2)} → $${v.toFixed(2)}/sheet`);
+  const roll=V.roll.map(r=>{const c=r.id!=null&&tot[r.id]!=null?tot[r.id]*r.n:r.cost;return{...r,cost:c,sell:c/(1-mg)}});
+  const cost=sum(roll.map(r=>r.cost)),sell=cost/(1-mg),absorbed=sum(V.abs.map(x=>x.cost));
+  return{...V,pages,roll,cost,sell,bcost:cost*V.Q,bsell:sell*V.Q,margin:mg,absorbed,eff:sell?(sell-cost-absorbed)/sell:null,chg};
+}
+const fx=(v,d)=>(+v).toFixed(d).replace(/\.?0+$/,'')||'0';
+const inp=(a,k,v,v0,d,lbl,w)=>`<input class="in${w?' '+w:''}${Math.abs(v-v0)>1e-9?' chg':''}" data-a="${a}" data-k="${e(k)}" data-v0="${v0}" value="${d===3?hrs(v):d===0?v:(+v).toFixed(d)}" inputmode="decimal" aria-label="${e(lbl)}">`;
 function table(b,isTop,V){
-  let h=`<div class="scroll"><table><thead><tr><th>Operation</th><th class="l">Work centre</th><th>Setup h / Parts per h</th><th>Labour rate</th><th>Overhead rate</th><th>$ each</th></tr></thead><tbody>`;
+  let h=`<div class="scroll"><table><thead><tr><th>Operation</th><th class="l">Work centre</th><th>Setup h / Parts per h</th><th>Operators × labour rate</th><th>Overhead rate</th><th>$ each</th></tr></thead><tbody>`;
   if(b.prod.length){h+='<tr class="g"><td colspan="6">PRODUCTION</td></tr>';
-    for(const o of b.prod)h+=`<tr class="${o.kind==='setup'?'su':''}"><td>${e(o.op)}</td><td class="l">${e(o.wc)}</td><td>${o.kind==='setup'?hrs(o.val):o.kind==='run'?o.val.toFixed(1):''}</td><td>${o.lab!=null?m(o.lab):''}</td><td>${o.oh!=null?m(o.oh):''}</td><td>${m(o.cost)}</td></tr>`;}
+    for(const o of b.prod){const ed=o.lk!=null;
+      const sv=!ed?(o.kind==='setup'?hrs(o.val):o.kind==='run'?o.val.toFixed(1):''):o.kind==='setup'?inp('setup',o.k,o.val,o.v0,3,o.op+' hours'):inp('pcs',o.row,o.val,o.v0,1,o.op+' parts per hour');
+      const lc=o.lab==null?'':ed?`${inp('crew',o.lk,o.crew,1,0,o.op+' operators','n')}× ${m(o.lab)}`:m(o.lab);
+      h+=`<tr class="${o.kind==='setup'?'su':''}"><td>${e(o.op)}</td><td class="l">${e(o.wc)}</td><td>${sv}</td><td>${lc}</td><td>${o.oh!=null?m(o.oh):''}</td><td>${m(o.cost)}</td></tr>`;}}
   if(b.mat.length){h+='<tr class="g"><td colspan="6">MATERIAL</td></tr>';
-    for(const x of b.mat)h+=`<tr><td>${e(x.d)}</td><td class="l">${e(x.num)}</td><td>${e(x.q)}</td><td colspan="2">${e(x.u)}</td><td>${m(x.cost)}</td></tr>`;}
+    for(const x of b.mat)h+=`<tr><td>${e(x.d)}</td><td class="l">${e(x.num)}</td><td>${e(x.q)}</td><td colspan="2">${x.st&&x.f!=null?'$'+inp('price',x.st,x.price,Q.stock[x.st].price,2,x.d+' price per sheet')+' /sheet':e(x.u)}</td><td>${m(x.cost)}</td></tr>`;}
   if(b.comps.length){h+='<tr class="g"><td colspan="6">COMPONENTS</td></tr>';
     for(const c of b.comps)h+=`<tr><td>${e(c.d)}</td><td class="l">${c.ref?'Step '+c.ref:'bought'}</td><td>${c.q}</td><td colspan="2">${m(c.u)} each</td><td>${m(c.cost)}</td></tr>`;}
   h+=`<tr class="t"><td colspan="5">${b.unpriced?'KNOWN-COST TOTAL':'TOTAL COST'} each</td><td>${m(b.total)}</td></tr>`;
-  if(isTop){h+=`<tr><td colspan="5">Profit, ${Math.round(V.margin*100)}% gross margin${b.unpriced?' (known costs only)':''}</td><td>${m(b.sell-b.total)}</td></tr><tr class="sell"><td colspan="5">${b.unpriced?'PROVISIONAL ':''}SELL PRICE each</td><td>${m(b.sell)}</td></tr>`;
-    if(b.per_root>1)h+=`<tr><td colspan="5">${b.per_root} per ${e(U)}: cost ${m(b.total*b.per_root)}, sell</td><td><b>${m(b.sell_root)}</b></td></tr>`;}
+  if(isTop){h+=`<tr><td colspan="5">Profit, ${inp('margin','',V.margin*100,MG0*100,2,'Gross margin percent')}% gross margin${b.unpriced?' (known costs only)':''}</td><td>${m(b.sell-b.total)}</td></tr><tr class="sell"><td colspan="5">${b.unpriced?'PROVISIONAL ':''}SELL PRICE each</td><td>${m(b.sell)}</td></tr>`;
+}
   return h+'</tbody></table></div>';
 }
 function blk(b,isTop,V){
@@ -102,7 +145,7 @@ function blk(b,isTop,V){
   const refs=b.refs.length?` (${b.refs.join(' + ')})`:'';
   const sub=[P.desc,P.spec].filter(Boolean).map(e).join(' · ');
   const las=b.laser?`Laser run ${Math.round(b.laser.program)} s cutting + ${Math.round(b.laser.handling)} s share of sheet load/unload per part`:'';
-  return `<div class="blk${left?'':' solo'}">${left}<div><div class="meta"><h3><span class="step">${b.step}</span>${e(b.name)}${refs}</h3><span class="each">${m(b.total)} each</span></div><p class="sub">${[sub,las].filter(Boolean).join('<br>')}</p>${table(b,isTop,V)}</div></div>`;
+  return `<div class="blk${left?'':' solo'}">${left}<div><div class="meta"><h3><span class="step">${b.step}</span>${e(b.name)}${refs}</h3>${isTop&&b.per_root>1?`<span class="per">${b.per_root} per ${e(U)}</span>`:''}<span class="each">${m(b.total)} each</span></div><p class="sub">${[sub,las].filter(Boolean).join('<br>')}</p>${table(b,isTop,V)}</div></div>`;
 }
 function page(p,V){
   const t=p.blocks[p.blocks.length-1],img=Q.img[p.id];
@@ -116,7 +159,9 @@ function cover(V){
   const pv=V.status!=='estimated total';
   h+=`<div class="big"><div class="s"><span>${pv?'Provisional sell':'Sell'} per ${e(U)}</span><b>${m(V.sell)}</b></div><div><span>${pv?'Known cost':'Cost'} per ${e(U)}</span><b>${m(V.cost)}</b></div><div><span>Batch sell</span><b>${m(V.bsell)}</b></div></div>`;
   h+=`<div class="scroll"><table><thead><tr><th>Per ${e(U)}</th><th>Qty</th><th>Cost</th><th>Sell</th></tr></thead><tbody>${V.roll.map(r=>`<tr><td>${e(r.name)}</td><td>${r.n}</td><td>${m(r.cost)}</td><td>${m(r.sell)}</td></tr>`).join('')}<tr class="t"><td>${e(M.title)}</td><td></td><td>${m(V.cost)}</td><td>${m(V.sell)}</td></tr></tbody></table></div>`;
-  h+=`<div class="scroll"><table><thead><tr><th>Batch, ${e(UP)}</th><th>Cost / ${e(U)}</th><th>Sell / ${e(U)}</th><th>Batch cost</th><th>Batch sell</th><th>Sheets</th></tr></thead><tbody>${Object.values(Q.views).map(d=>{const o=d.Q==V.Q?' class="on"':'';return `<tr><td${o}>${d.Q}</td><td${o}>${m(d.cost)}</td><td${o}><b>${m(d.sell)}</b></td><td${o}>${m(d.bcost)}</td><td${o}>${m(d.bsell)}</td><td${o}>${d.sheets||''}</td></tr>`}).join('')}</tbody></table></div>`;
+  h+=`<div class="scroll"><table><thead><tr><th>Batch, ${e(UP)}</th><th>Cost / ${e(U)}</th><th>Sell / ${e(U)}</th><th>Batch cost</th><th>Batch sell</th><th>Sheets</th></tr></thead><tbody>${Object.values(Q.views).map(calc).map(d=>{const o=d.Q==V.Q?' class="on"':'';return `<tr><td${o}>${d.Q}</td><td${o}>${m(d.cost)}</td><td${o}><b>${m(d.sell)}</b></td><td${o}>${m(d.bcost)}</td><td${o}>${m(d.bsell)}</td><td${o}>${d.sheets||''}</td></tr>`}).join('')}</tbody></table></div>`;
+  const ch=V.chg;
+  h+=ch.length?`<div class="warn"><b>Adjusted from the saved estimate:</b> ${ch.map(e).join('; ')}. Scenario lines on the Basis tab are at saved values.</div>`:`<p class="hint">Setup hours, parts per hour, operators (e.g. 2 for a two-man operation, which doubles the labour rate), $/sheet and margin are editable on the assembly tabs (dashed boxes). Changes apply to every batch size; reload or Reset to return to the saved estimate.</p>`;
   if(M.review&&M.review.length)h+=`<div class="rev"><b>Design review of the customer's files</b><ul>${M.review.map(n=>`<li>${e(n)}</li>`).join('')}</ul></div>`;
   if(V.unpriced.length)h+=`<div class="warn">Unpriced, not included: ${V.unpriced.map(e).join(', ')}. Totals are known costs only.</div>`;
   return h+'</section>';
@@ -124,14 +169,14 @@ function cover(V){
 function basis(V){
   let h=`<section class="page" data-tab="Basis"><h2>Basis and exclusions</h2>`;
   if(Q.scenarios.length)h+=`<div class="scroll"><table><thead><tr><th>Scenario</th><th>Batch</th><th>Cost / ${e(U)}</th><th>Sell / ${e(U)}</th></tr></thead><tbody>${Q.scenarios.map(s=>`<tr><td>${e(s.label)}</td><td>${s.quantity}</td><td>${m(s.per_assembly)}</td><td>${m(s.selling_per_assembly)}</td></tr>`).join('')}</tbody></table></div>`;
-  h+=`<ul>${(M.notes||[]).map(n=>`<li>${e(n)}</li>`).join('')}<li>Routine inspection ${m(V.absorbed)} per ${e(U)} is absorbed in the margin; effective margin ${(V.eff*100).toFixed(1)}%.</li></ul>`;
+  h+=`<ul>${(M.notes||[]).map(n=>`<li>${e(n)}</li>`).join('')}<li>Routine inspection ${m(V.absorbed)} per ${e(U)} is absorbed in the margin; effective margin ${V.eff==null?'n/a':(V.eff*100).toFixed(1)+'%'}.</li></ul>`;
   if(M.warning)h+=`<div class="warn">${e(M.warning)}</div>`;
   h+=`<details><summary>Basis of every costed line</summary><div class="scroll"><table><thead><tr><th>Line</th><th class="l">Basis</th></tr></thead><tbody>${V.basis.map(b=>`<tr><td>${e(b.name)}</td><td class="l" style="white-space:normal">${e(b.basis)}</td></tr>`).join('')}</tbody></table></div></details>`;
   return h+'</section>';
 }
 function tabs(){const ps=[...document.querySelectorAll('.page[data-tab]')];if(!ps.some(p=>p.dataset.tab===TAB))TAB=ps[0].dataset.tab;
   $('#tabs').innerHTML=ps.map(p=>`<button role="tab" aria-selected="${p.dataset.tab===TAB}">${e(p.dataset.tab)}</button>`).join('');ps.forEach(p=>p.hidden=p.dataset.tab!==TAB);}
-function render(){const V=Q.views[QTY];
+function render(){const V=calc(Q.views[QTY]);$('#reset').hidden=!V.chg.length;
   document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===QTY));
   $('#root').innerHTML=cover(V)+V.pages.map(p=>page(p,V)).join('')+basis(V);tabs();}
 $('#bt').textContent=M.title;
@@ -139,6 +184,15 @@ $('#ql').textContent=(UP.charAt(0).toUpperCase()+UP.slice(1))+' per batch';
 $('#seg').innerHTML=Object.keys(Q.views).map(q=>`<button data-q="${q}" aria-pressed="false">${q}</button>`).join('');
 $('#seg').addEventListener('click',ev=>{const q=ev.target.dataset.q;if(q){QTY=q;render()}});
 $('#tabs').addEventListener('click',ev=>{if(ev.target.tagName==='BUTTON'){TAB=ev.target.textContent;tabs();window.scrollTo(0,0)}});
+$('#root').addEventListener('change',ev=>{const t=ev.target;if(!t.classList.contains('in'))return;
+  let v=parseFloat(t.value.replace(/[$,\s]/g,'')),a=t.dataset.a,k=t.dataset.k,v0=+t.dataset.v0;
+  const ok=a==='margin'?v>=0&&v<95:a==='crew'?Number.isInteger(v)&&v>=1&&v<=9:a==='pcs'?v>0:v>=0;
+  if(ok){if(a==='margin')A.margin=Math.abs(v-v0)<1e-9?null:v/100;
+    else{if(a==='pcs')v=v/v0,v0=1;if(Math.abs(v-v0)<1e-9)delete A[a][k];else A[a][k]=v;}}
+  const ins=[...document.querySelectorAll('#root .in')],at=ins.indexOf(document.activeElement);
+  render();if(at>=0){const n=document.querySelectorAll('#root .in')[at];if(n){n.focus();n.select()}}});
+$('#root').addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.classList.contains('in'))ev.target.blur()});
+$('#reset').addEventListener('click',()=>{A=A0();render()});
 render();
 </script>
 </body>
