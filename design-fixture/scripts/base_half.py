@@ -2,8 +2,11 @@
 """Multi-station base (robot cell): repeat one verified station on a trimmed, lightened base.
 
 Input is the station's built spec (concept `evaluated-spec.json` or build output) whose seat plate holds the
-tab slots. The base is trimmed to the stations' seat footprints plus front/rear strips for corner bolt slots,
-then lightened with rounded windows wherever no upright stands (>= --window-clear from every upright,
+tab slots. Default mount (`--mount subplate`): the base fills one 700 mm half of the robot sub-plate
+(references/hardware/robot-subplate.json): 696 mm long, Ø6.6 holes on that half's six M6 holes, two Ø8 H7 dowel
+holes (laser pilot, ream after welding), notched clear of the M10 hold-down heads + Allen-key zone, and no
+upright or tab slot inside an M6 key zone. One base fits either half. `--mount corner` keeps the old trimmed base
+with corner bolt slots. The base is then lightened with rounded windows wherever no upright stands (>= --window-clear from every upright,
 >= 5 mm from every tab slot). The middle windows between rows double as hand holds.
 
 Writes BASE.dxf (CUT layer, mm), BASE.svg (top view) and BASE.json (size, weight, slot/window list).
@@ -20,6 +23,28 @@ from shapely.ops import unary_union
 import ezdxf
 
 STEEL = 7.85e-6  # kg/mm3
+SUBPLATE = json.loads((Path(__file__).resolve().parent.parent / 'references/hardware/robot-subplate.json').read_text())
+
+
+def subplate_layout(sub, env_w, env_h, front, rear, dowels):
+    """Base outline, bolt/dowel holes and station placement on one half (half-local mm: x along, y from loading edge)."""
+    b, mh, hd, dw = sub['base'], sub['mount_holes'], sub['hold_down_bolts'], sub['dowels']
+    L, xi, half = b['length_mm'], b['x_inset_mm'], sub['half_length_mm']
+    if env_w > L - 2 * front:
+        raise ValueError(f'stations span {env_w:.0f} mm; one half takes at most {L - 2 * front:.0f} mm: fewer --cols or a smaller --pitch')
+    yc = sub['size_mm'][1] / 2
+    y0 = min(yc - env_h / 2 - front, min(mh['y_mm']) - b['y_margin_mm'])
+    y1 = max(yc + env_h / 2 + rear, max(mh['y_mm']) + b['y_margin_mm'])
+    if y0 < 0 or y1 > sub['size_mm'][1]:
+        raise ValueError(f'stations need {y1 - y0:.0f} mm across; the sub-plate is {sub["size_mm"][1]} mm')
+    loc = lambda x, y: (x - xi, y - y0)
+    keys = [loc(x, y) for x in sorted({c[0] % half for c in hd['centres_mm']}) for y in sorted({c[1] for c in hd['centres_mm']})]
+    keys = sorted(set(keys) | {(L - x, y) for x, y in keys})          # mirror so one base fits both halves
+    outline = box(0, 0, L, y1 - y0).difference(unary_union([Point(k).buffer(hd['key_zone_dia_mm'] / 2, quad_segs=16) for k in keys]))
+    bolts = [Point(loc(x, y)).buffer(mh['base_clearance_hole_dia_mm'] / 2, quad_segs=16) for x in mh['per_half_x_mm'] for y in mh['y_mm']]
+    dws = [Point(loc(*dw['per_half_mm'][k])).buffer(dw['base_laser_pilot_dia_mm'] / 2, quad_segs=16) for k in ('round', 'slot')] if dowels else []
+    return {'outline': outline, 'bolts': bolts, 'dowels': dws, 'keys': keys, 'origin': (xi, y0), 'W': L, 'D': y1 - y0,
+            'station_centre': (L / 2, yc - y0)}
 
 
 def uprights(spec):
@@ -40,27 +65,51 @@ def slot(cx, cy, L, w):
 
 
 def build(spec, cols, rows, pitch, row_spacing, thickness=10.0, front=20.0, rear=25.0, slot_size=(30.0, 14.0),
-          window_clear=15.0, windows=True):
+          window_clear=15.0, windows=True, mount='corner', dowels=True, sub=SUBPLATE, shift=(0.0, 0.0)):
     seat = next(p for p in spec['plates'] if p['name'] in {q.get('seat') for q in spec['plates']})
     sb = Polygon(seat['outer'])
     xs = [(-(cols - 1) / 2 + i) * pitch for i in range(cols)]
     offs = [(x, r * row_spacing) for r in range(rows) for x in xs]
     env = unary_union([translate(sb, dx, dy) for dx, dy in offs]).envelope
     ox0, oy0, ox1, oy1 = env.bounds
-    sx, sy = -ox0, -oy0 + front
-    W, D = ox1 - ox0, oy1 - oy0 + front + rear
+    sp = None
+    if mount == 'subplate':
+        sp = subplate_layout(sub, ox1 - ox0 + 2 * abs(shift[0]), oy1 - oy0 + 2 * abs(shift[1]), front, rear, dowels)
+        W, D = sp['W'], sp['D']
+        sx, sy = sp['station_centre'][0] - (ox0 + ox1) / 2 + shift[0], sp['station_centre'][1] - (oy0 + oy1) / 2 + shift[1]
+        outline = sp['outline']
+    else:
+        sx, sy = -ox0, -oy0 + front
+        W, D = ox1 - ox0, oy1 - oy0 + front + rear
+        outline = box(0, 0, W, D)
     holes = [translate(Polygon(h), dx + sx, dy + sy) for dx, dy in offs for h in seat['holes']]
     fp = [translate(g, dx + sx, dy + sy) for dx, dy in offs for g in uprights(spec)]
-    L, w = slot_size
-    mount = [slot(L, front * 0.75, L, w), slot(W - L, front * 0.75, L, w), slot(L, D - front * 0.75, L, w), slot(W - L, D - front * 0.75, L, w)]
-    for m in mount:
-        if min(m.distance(f) for f in fp) < w / 2 + 3 or min(m.distance(h) for h in holes) < 5:
-            raise ValueError('corner bolt slot too close to the fixture; increase --front/--rear')
+    if sp:
+        mount = sp['bolts'] + sp['dowels']
+        kz = sub['mount_holes']['key_zone_dia_mm'] / 2
+        for i, m in enumerate(sp['bolts']):
+            c = m.centroid
+            if any(c.distance(g) < kz for g in fp) or any(c.distance(h) < kz for h in holes):
+                raise ValueError(f'an upright or tab slot sits in the Allen-key zone of M6 bolt {i + 1} at base '
+                                 f'({c.x:.0f}, {c.y:.0f}); move the stations with --shift X Y or change --pitch/--row-spacing')
+        for m in sp['dowels']:
+            if any(m.distance(g) < 5 for g in fp + holes):
+                raise ValueError(f'an upright or tab slot is within 5 mm of the dowel hole at base ({m.centroid.x:.0f}, {m.centroid.y:.0f}); '
+                                 'move the stations with --shift X Y')
+        for g in fp + holes:
+            if not outline.buffer(-1).covers(g):
+                raise ValueError('a station upright or tab slot runs into an M10 hold-down key zone or off the base')
+    else:
+        L, w = slot_size
+        mount = [slot(L, front * 0.75, L, w), slot(W - L, front * 0.75, L, w), slot(L, D - front * 0.75, L, w), slot(W - L, D - front * 0.75, L, w)]
+        for m in mount:
+            if min(m.distance(f) for f in fp) < w / 2 + 3 or min(m.distance(h) for h in holes) < 5:
+                raise ValueError('corner bolt slot too close to the fixture; increase --front/--rear')
     win = []
     if windows:
         rnd = lambda g: g.buffer(-6).buffer(6)
         used = unary_union([g.buffer(window_clear) for g in fp] + [h.buffer(5) for h in holes])
-        frame = box(0, 0, W, D).buffer(-15)
+        frame = outline.buffer(-15)
         cols_x = [x + sx for x in xs]
         cand = []
         U = unary_union(uprights(spec)); ux0, uy0, ux1, uy1 = U.bounds
@@ -88,8 +137,16 @@ def build(spec, cols, rows, pitch, row_spacing, thickness=10.0, front=20.0, rear
             if g.area > 1500 and min(g.bounds[2] - g.bounds[0], g.bounds[3] - g.bounds[1]) >= 25:
                 win.append(g)
     cuts = holes + mount + win
-    area = W * D - sum(g.area for g in cuts)
-    return {"W": W, "D": D, "thickness": thickness, "holes": holes, "mount": mount, "windows": win, "offsets": offs,
+    area = outline.area - sum(g.area for g in cuts)
+    sub_rep = None
+    if sp:
+        T = thickness
+        sub_rep = {"half_origin_mm": [round(v, 2) for v in sp['origin']], "m6_holes": len(sp['bolts']),
+                   "bolt": f"M6 x {int(T + 15)} socket head (base {T:g} + 15 mm into the 20 mm sub-plate)",
+                   "dowel_holes": len(sp['dowels']),
+                   "dowel_note": sub['dowels']['pilot_note'] if sp['dowels'] else 'no dowel holes (--no-dowels)',
+                   "m10_key_zones_local": sp['keys']}
+    return {"outline": outline, "subplate": sub_rep, "W": W, "D": D, "thickness": thickness, "holes": holes, "mount": mount, "windows": win, "offsets": offs,
             "shift": (sx, sy), "weight_kg": area * thickness * STEEL, "stations": len(offs), "seat_outline": sb}
 
 
@@ -98,7 +155,7 @@ def write(res, out, name='BASE'):
     W, D = res['W'], res['D']
     doc = ezdxf.new('R2010'); doc.units = 4; doc.layers.add('CUT', color=7)
     msp = doc.modelspace()
-    msp.add_lwpolyline([(0, 0), (W, 0), (W, D), (0, D)], close=True, dxfattribs={'layer': 'CUT'})
+    msp.add_lwpolyline(list(res['outline'].exterior.coords)[:-1], close=True, dxfattribs={'layer': 'CUT'})
     for g in res['holes'] + res['mount'] + res['windows']:
         msp.add_lwpolyline(list(g.exterior.coords)[:-1], close=True, dxfattribs={'layer': 'CUT'})
     doc.saveas(out / f'{name}.dxf')
@@ -106,7 +163,7 @@ def write(res, out, name='BASE'):
     P = lambda x, y: f'{pad + x * k:.1f},{pad + (D - y) * k:.1f}'
     poly = lambda g, a: f'<polygon points="{" ".join(P(*c) for c in list(g.exterior.coords)[:-1])}" {a}/>'
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W * k + 2 * pad:.0f} {D * k + 2 * pad + 40:.0f}" font-family="Arial" font-size="13">',
-         '<rect width="100%" height="100%" fill="white"/>', poly(box(0, 0, W, D), 'fill="#e8edf2" stroke="#1d2733" stroke-width="1.5"')]
+         '<rect width="100%" height="100%" fill="white"/>', poly(res['outline'], 'fill="#e8edf2" stroke="#1d2733" stroke-width="1.5"')]
     sx, sy = res['shift']
     for dx, dy in res['offsets']:
         s.append(poly(translate(res['seat_outline'], dx + sx, dy + sy), 'fill="none" stroke="#9aa7b4" stroke-dasharray="4 3"'))
@@ -114,10 +171,11 @@ def write(res, out, name='BASE'):
     s.append(f'<text x="{pad + W * k / 2:.0f}" y="{pad - 20}" text-anchor="middle">{W:.0f}</text>')
     s.append(f'<text x="{pad - 12}" y="{pad + D * k / 2:.0f}" text-anchor="end">{D:.0f}</text>')
     s.append(f'<text x="{pad + W * k / 2:.0f}" y="{pad + D * k + 30:.0f}" text-anchor="middle">Operator + robot edge</text>')
-    s.append(f'<text x="{pad}" y="{pad + D * k + 58:.0f}" font-size="12">Black: tab slots. Red: corner bolt slots + lightening windows. {res["thickness"]:g} mm, {res["weight_kg"]:.1f} kg</text></svg>')
+    s.append(f'<text x="{pad}" y="{pad + D * k + 58:.0f}" font-size="12">Black: tab slots. Red: {"M6 bolt holes, dowel pilots" if res["subplate"] else "corner bolt slots"} + lightening windows. {res["thickness"]:g} mm, {res["weight_kg"]:.1f} kg</text></svg>')
     (out / f'{name}.svg').write_text('\n'.join(s))
     rep = {"size_mm": [round(W, 1), round(D, 1), res['thickness']], "weight_kg": round(res['weight_kg'], 1),
-           "stations": res['stations'], "tab_slots": len(res['holes']), "corner_slots": len(res['mount']),
+           "stations": res['stations'], "tab_slots": len(res['holes']), "corner_slots": 0 if res['subplate'] else len(res['mount']),
+           "subplate": res['subplate'],
            "windows": [[round(v, 1) for v in g.bounds] for g in res['windows']], "station_offsets_mm": res['offsets'],
            "base_origin_shift_mm": res['shift'], "dxf": f'{name}.dxf'}
     (out / f'{name}.json').write_text(json.dumps(rep, indent=1))
@@ -132,9 +190,15 @@ def main():
     ap.add_argument('--thickness', type=float, default=10.0)
     ap.add_argument('--front', type=float, default=20.0); ap.add_argument('--rear', type=float, default=25.0)
     ap.add_argument('--no-windows', action='store_true'); ap.add_argument('--name', default='BASE')
+    ap.add_argument('--mount', choices=['subplate', 'corner'], default='subplate',
+                    help='subplate: one half of the robot sub-plate (default); corner: old corner bolt slots')
+    ap.add_argument('--no-dowels', action='store_true', help='leave out the two Ø8 H7 dowel holes')
+    ap.add_argument('--shift', type=float, nargs=2, default=[0.0, 0.0], metavar=('X', 'Y'),
+                    help='move the stations off the base centre (subplate mount), e.g. to clear a bolt or dowel')
     a = ap.parse_args()
     spec = json.loads(Path(a.spec).read_text())
-    res = build(spec, a.cols, a.rows, a.pitch, a.row_spacing, a.thickness, a.front, a.rear, windows=not a.no_windows)
+    res = build(spec, a.cols, a.rows, a.pitch, a.row_spacing, a.thickness, a.front, a.rear, windows=not a.no_windows,
+                mount=a.mount, dowels=not a.no_dowels, shift=tuple(a.shift))
     rep = write(res, a.out, a.name)
     print(f"base {rep['size_mm'][0]} x {rep['size_mm'][1]} x {rep['size_mm'][2]} mm, {rep['weight_kg']} kg, {rep['stations']} stations, {len(rep['windows'])} windows")
 

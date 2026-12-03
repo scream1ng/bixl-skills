@@ -1,3 +1,12 @@
+# design-fixture v1.15 (2026-12-01, robot sub-plate)
+
+- references/hardware/robot-subplate.json + assets/Robot Sub-Plate.STEP: measured sub-plate (1400 x 700 x 20, M6 tapped mount pattern per half, M10 socket-head hold-downs with Ø40 Allen-key zones) and the agreed common dowel layout (round Ø8 H7 at (100, 350), slot at (600, 350) per half).
+- scripts/base_half.py: `--mount subplate` (CLI default): 696 mm base per half on the six M6 holes (Ø6.6), two Ø8 H7 dowel pilots (`--no-dowels` to omit), notches round M10 key zones, stops on uprights/tab slots in an M6 key zone (Ø24) or near a dowel; `--shift X Y` moves stations. `--mount corner` keeps the old corner slots; `build()` default unchanged.
+- scripts/bed_layout.py: sub-plate bases placed per half from the left (`--bases 1` = left half only), sub-plate and M10 heads as REF_ solids, Allen-key column check over every M10 and base M6 bolt (exit 3).
+- references/robot-cell.md: loading from the long edge, one fixture per half always, sub-plate rules, bolt length, no height limit yet.
+- SKILL.md: routing table and base-plate rule point to the sub-plate.
+- tests/test_v115.py: hole positions, dowels, M10 notches, too-wide stations, bed layout with 1 and 2 bases.
+
 # design-fixture v1.14 (2026-11-29)
 
 - Merges the v1.10.1-v1.13.0 work below with the repo's v1.7-v1.9 line.

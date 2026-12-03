@@ -1,6 +1,6 @@
 ---
 name: "design-fixture"
-description: "v1.14 · Design and revise welding or checking fixtures from STEP geometry or dimensioned drawings, with an interactive concept preview before an explicitly requested verified delivery package. Supports laser-cut ribs, weld blocks, and solid printed checking fixtures."
+description: "v1.15 · Design and revise welding or checking fixtures from STEP geometry or dimensioned drawings, with an interactive concept preview before an explicitly requested verified delivery package. Supports laser-cut ribs, weld blocks, and solid printed checking fixtures."
 ---
 
 # Design Fixture
@@ -29,7 +29,7 @@ Every file read stays in context for the rest of the job. This table is the only
 | Weld, blocks | weld-workflow, construction-operation, block-construction |
 | Check, laser ribs | checking-workflow, inspection, practical-review, checking-build, laser-ribs |
 | Check, printed | checking-workflow, inspection, practical-review, checking-build, printed-solid, printed-body-spec; then build the body by **Shop standards → Printed body** below. `examples/checking-printed/gauge-reference/` is superseded (posts/pads layout, heat-set inserts, slow mesh offset): do not use it |
-| Robot cell | robot-cell (adds torch_access.py, base_half.py, bed_layout.py) |
+| Robot cell | robot-cell (adds torch_access.py, base_half.py, bed_layout.py; sub-plate data in `hardware/robot-subplate.json`) |
 | Feature in job | assembly-locating (more than one part), hole-slot-locating (locating from holes/slots), locating-hardware (pins, bushes, checking seating) |
 | Phase | preview at concept (step 5), finalization only at step 6 |
 
@@ -99,7 +99,7 @@ Persist `spec.json` plus `project.json` for a fresh chat/model; resume with `wor
 - **Blocked joints:** when a clamp or stop blocks a weld, a stated sequence is acceptable — weld, turn the part, re-clamp, weld the rest — recorded in `decisions`.
 - **Flat-on-base:** when nothing on the part sits lower than its A face (flanges up are fine), the part starts flat, it is up to about 300 mm and has no underside welds, lay it straight on the base: A contacts on the base top face (`rib: BASE`, normal +Z, z = base top). B/C are point contacts — two for B, one for C: stop fingers touching the part edge with their 5 mm cut edge (never a rib face laid along the edge: a strip rocks on dust or spatter), or, on a base of 10 mm or more, dowels pressed into reamed base holes and welded underneath. Tab feet are kept out from under the part automatically. Otherwise use three pads/ribs. Cut relief slots in the base under seams that reach the bottom edge.
 - **Thin-part clamp mount:** toggle-clamp spindles/saddles are adjustable, so do not add offset or spacer plates to bring a clamp to a thin part: bolt the clamp straight to tapped holes in the base and screw the spindle down to the part. In the spec set the clamp's `mount_plate` to the base, list the base in `cap_joints.skip`, and record `mount_design.layout_reason` on the base. Note the extra spindle reach as a trial check. Use a spacer plate (`rests_on`) only when the spindle cannot reach.
-- **Base plate:** sized for space and weight first — trim to the fixture, lightening windows, 10 mm by default (`base_thickness_mm: 10`, seat origin z = -5: tabs grow to 9.8 mm and the base gets its own DXF). Manual fixtures stand free (no bolt slots); robot fixtures bolt down (see `robot-cell`). Nothing that needs a forklift.
+- **Base plate:** sized for space and weight first — trim to the fixture, lightening windows, 10 mm by default (`base_thickness_mm: 10`, seat origin z = -5: tabs grow to 9.8 mm and the base gets its own DXF). Manual fixtures stand free (no bolt slots); robot fixtures bolt to the robot sub-plate, one base per 700 mm half (see `robot-cell`). Nothing that needs a forklift.
 
 **Weld fixtures (laser ribs).**
 - **Clamp placement:** each clamp's force line must fall inside its part's support pattern: directly over one datum, or between two or three datums of that part. A clamp outside the supports rocks the part. When a cutout or window stops a single central clamp, use one clamp per side, each over or between datums. Never place a clamp where nothing supports it from behind.

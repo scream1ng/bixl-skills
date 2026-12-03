@@ -1,0 +1,86 @@
+{
+  "name": "Robot cell sub-plate (one per turntable side)",
+  "source": {
+    "file": "assets/Robot Sub-Plate.STEP",
+    "sha256": "016cbd94c86a6c6e2d4e3fa93da9fe65e459dc33f52fd274619392a736752b68",
+    "note": "Measured from SolidWorks 2025 export 2026-11-30. Dowels below are not on this file: they are the agreed layout for the new common sub-plate."
+  },
+  "frame": "x along the 1400 mm length from the left end; y across the 700 mm width from the loading edge (operator + robot side, a long edge); z up, z = 0 on the sub-plate top. Hole pattern is symmetric in y, so either long edge may load.",
+  "size_mm": [
+    1400,
+    700,
+    20
+  ],
+  "half_length_mm": 700,
+  "halves": {
+    "left": 0,
+    "right": 700
+  },
+  "one_fixture_per_half": "Each base is a complete fixture on one half; the left half must run alone for low-volume jobs.",
+  "mount_holes": {
+    "thread": "M6 x 1.0, tapped through the 20 mm plate",
+    "per_half_x_mm": [
+      15,
+      350,
+      685
+    ],
+    "y_mm": [
+      225,
+      475
+    ],
+    "base_clearance_hole_dia_mm": 6.6,
+    "bolt": "M6 socket head; length = base thickness + 15 (M6 x 25 on a 10 mm base) so it never comes through onto the turntable",
+    "head_dia_mm": 10,
+    "key_zone_dia_mm": 24
+  },
+  "hold_down_bolts": {
+    "thread": "M10 socket head through Ø11 clearance holes; heads stand 10 mm proud of the sub-plate top",
+    "centres_mm": [
+      [
+        80,
+        80
+      ],
+      [
+        80,
+        620
+      ],
+      [
+        1320,
+        80
+      ],
+      [
+        1320,
+        620
+      ]
+    ],
+    "head_dia_mm": 16,
+    "head_height_mm": 10,
+    "key_zone_dia_mm": 40,
+    "key_zone_note": "Full-height clear column for the 8 mm Allen key. The base is notched at local (80|620, 80|620) in every half so one base fits either half."
+  },
+  "dowels": {
+    "status": "agreed layout for the new common sub-plate (not on the current plate)",
+    "per_half_mm": {
+      "round": [
+        100,
+        350
+      ],
+      "slot": [
+        600,
+        350
+      ]
+    },
+    "subplate": "Ø8 H7 round hole and an 8 H7 slot running along x (toward the round hole)",
+    "base": "two Ø8 H7 reamed holes, dowels pressed into the base and standing proud underneath",
+    "base_laser_pilot_dia_mm": 7.5,
+    "pilot_note": "Laser pilot, reamed to Ø8 H7 after welding; confirm the allowance with the shop."
+  },
+  "base": {
+    "length_mm": 696,
+    "x_inset_mm": 2,
+    "y_margin_mm": 15,
+    "end_note": "End holes sit 13 mm from the base ends (9.7 mm steel past a Ø6.6 hole).",
+    "rules": "No upright, cap, pad, clamp or tab slot inside a bolt key zone, full height; tab slots and windows stay >= 5 mm off every bolt and dowel hole."
+  },
+  "height_limit_mm": null
+}
