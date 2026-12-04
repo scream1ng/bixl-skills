@@ -19,4 +19,9 @@ cat > "$stage/.claude-plugin/plugin.json" <<JSON
 JSON
 rm -f "$out"
 (cd "$stage" && zip -qr "$OLDPWD/$out" . -x '*__pycache__*' '*.pyc' '*.DS_Store' '*.fixture-cache*')
+# Skill version list for release notes (version stamp from each SKILL.md description).
+for f in */SKILL.md; do
+  v=$(grep -m1 -oE '^description: "?v[0-9.]+' "$f" | grep -oE 'v[0-9.]+$' || true)
+  echo "- $(dirname "$f") ${v:-unversioned}"
+done > dist/skills.md
 echo "$out ($(ls "$stage/skills" | wc -l | tr -d ' ') skills, $(du -h "$out" | cut -f1))"

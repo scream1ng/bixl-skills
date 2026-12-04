@@ -1,10 +1,11 @@
-# Release without local gh: push .github/release-requests/<skill>-<version>.md (contents = notes),
-# or run manually. Builds the same zip and tag as release.sh; existing releases are skipped.
+# Release without local gh: push .github/plugin-releases/<version>.md (contents = notes),
+# e.g. 1.1.0.md. Builds the BIXL Skills plugin zip and tags bixl-skills-v<version>.
+# Existing releases are skipped.
 name: release
 on:
   push:
     branches: [main]
-    paths: ['.github/release-requests/*.md']
+    paths: ['.github/plugin-releases/*.md']
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,10 +17,10 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for f in .github/release-requests/*.md; do
-            tag=$(basename "$f" .md); skill=${tag%-v*}; version=${tag##*-}
+          for f in .github/plugin-releases/*.md; do
+            version=$(basename "$f" .md); tag="bixl-skills-v$version"
             gh release view "$tag" >/dev/null 2>&1 && continue
-            [ -f "$skill/SKILL.md" ] || { echo "no skill folder for $tag" >&2; exit 1; }
-            (cd "$skill" && zip -qr "$RUNNER_TEMP/$tag.zip" . -x '*__pycache__*' '*.pyc' '*.DS_Store' '*.fixture-cache*')
-            gh release create "$tag" "$RUNNER_TEMP/$tag.zip" --target "$GITHUB_SHA" --title "$skill $version" --notes-file "$f"
+            ./build-plugin.sh "$version"
+            printf '%s\n\n### Skill versions\n%s\n' "$(cat "$f")" "$(cat dist/skills.md)" > dist/notes.md
+            gh release create "$tag" "dist/bixl-skills-$version.zip" --target "$GITHUB_SHA" --title "BIXL Skills $version" --notes-file dist/notes.md
           done

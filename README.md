@@ -1,18 +1,22 @@
 # BIXL Skills
 
-Backwell IXL assistant skills. Each [release](../../releases) carries one skill as a zip with `SKILL.md` at its root, ready to upload to an assistant; unzip it into a named folder to install locally.
+Backwell IXL assistant skills, shipped as one plugin (`bixl-skills`). Upload the single zip from the latest [release](../../releases); it contains every skill below.
+
+[Download latest](../../releases) (updated on each release)
 
 | Skill | Purpose |
 |---|---|
-| [design-fixture-v1.15](../../releases/download/design-fixture-v1.15/design-fixture-v1.15.zip) | Weld and checking fixtures from STEP or drawing |
-| [draft-drawing-v1.3](../../releases/download/draft-drawing-v1.3/draft-drawing-v1.3.zip) | A3 shop drawing from a STEP file |
-| [costing-v1.6](../../releases/download/costing-v1.6/costing-v1.6.zip) | Fabrication cost estimate from drawing or STEP |
-| [design-backbar-v1.7](../../releases/download/design-backbar-v1.7/design-backbar-v1.7.zip) | Backgauge jig plates for non-parallel bend edges |
-| [design-engineer-v1.8](../../releases/download/design-engineer-v1.8/design-engineer-v1.8.zip) | Ideas, photos or STEP into CAD or visual models |
-| [draft-icl-v1.2](../../releases/download/draft-icl-v1.2/draft-icl-v1.2.zip) | Inspection check list (ICL) on the company Excel form |
-| [draft-pfc-v1.2](../../releases/download/draft-pfc-v1.2/draft-pfc-v1.2.zip) | Process flow chart (PFC) from a D365 BOM |
-| [draft-sop-v1.0](../../releases/download/draft-sop-v1.0/draft-sop-v1.0.zip) | Picture-first SOP on the IXL Word template |
-| [cad-compare-v1.0](../../releases/download/cad-compare-v1.0/cad-compare-v1.0.zip) | What changed between two STEP revisions, as an HTML report |
+| design-fixture | Weld and checking fixtures from STEP or drawing |
+| draft-drawing | A3 shop drawing from a STEP file |
+| costing | Fabrication cost estimate from drawing or STEP |
+| design-backbar | Backgauge jig plates for non-parallel bend edges |
+| design-engineer | Ideas, photos or STEP into CAD or visual models |
+| draft-icl | Inspection check list (ICL) on the company Excel form |
+| draft-pfc | Process flow chart (PFC) from a D365 BOM |
+| draft-sop | Picture-first SOP on the IXL Word template |
+| cad-compare | What changed between two STEP revisions, as an HTML report |
+
+Releasing: see [`release.sh`](release.sh). Each skill's version is the stamp in its `SKILL.md` description.
 
 ## design-fixture
 
