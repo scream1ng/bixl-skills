@@ -1,22 +1,43 @@
 # BIXL Skills
 
-Backwell IXL assistant skills, shipped as one plugin (`bixl-skills`). Upload the single zip from the latest [release](../../releases); it contains every skill below.
+Backwell IXL's assistant skills for sheet-metal engineering, in **one plugin**. One zip, nine skills.
 
-[Download latest](../../releases) (updated on each release)
+<p align="center">
+  <a href="../../releases/latest/download/BIXL-skills.zip"><b>⬇ Download BIXL-skills.zip</b></a>
+  &nbsp;·&nbsp; <a href="../../releases">Release notes</a>
+</p>
 
-| Skill | Purpose |
+## Install
+
+1. Download **BIXL-skills.zip** (link above, always the latest).
+2. Upload it as a plugin in Claude. Do not unzip it.
+3. Ask for what you need; Claude picks the skill.
+
+To update: download the new zip and upload it again.
+
+## What's inside
+
+| Skill | What it does |
 |---|---|
-| design-fixture | Weld and checking fixtures from STEP or drawing |
-| draft-drawing | A3 shop drawing from a STEP file |
-| costing | Fabrication cost estimate from drawing or STEP |
-| design-backbar | Backgauge jig plates for non-parallel bend edges |
-| design-engineer | Ideas, photos or STEP into CAD or visual models |
-| draft-icl | Inspection check list (ICL) on the company Excel form |
-| draft-pfc | Process flow chart (PFC) from a D365 BOM |
-| draft-sop | Picture-first SOP on the IXL Word template |
-| cad-compare | What changed between two STEP revisions, as an HTML report |
+| 💰 **costing** | Fabrication cost estimate from a drawing or STEP |
+| 📐 **design-engineer** | Ideas, photos or STEP into CAD or visual models |
+| 📄 **draft-drawing** | A3 shop drawing from a STEP file |
+| 🔧 **design-fixture** | Weld and checking fixtures from STEP or drawing |
+| 📏 **design-backbar** | Backgauge jig plates for non-parallel bend edges |
+| 🔍 **cad-compare** | What changed between two STEP revisions, as an HTML report |
+| ✅ **draft-icl** | Inspection check list (ICL) on the company Excel form |
+| 🔀 **draft-pfc** | Process flow chart (PFC) from a D365 BOM |
+| 📝 **draft-sop** | Picture-first SOP on the IXL Word template |
 
-Releasing: see [`release.sh`](release.sh). Each skill's version is the stamp in its `SKILL.md` description.
+Skill versions are listed in each release's notes.
+
+<details>
+<summary>Maintainers: releasing</summary>
+
+See [`release.sh`](release.sh). Bump the changed skill's stamp in its `SKILL.md` description, then `./release.sh <version> "notes"`, or push `.github/plugin-releases/<version>.md` to `main`. Each skill's version is that stamp.
+</details>
+
+---
 
 ## design-fixture
 

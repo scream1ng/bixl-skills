@@ -1,7 +1,8 @@
 #!/bin/sh
 # ./release.sh <version> <notes>
 #   e.g. ./release.sh 1.1.0 "- design-fixture: new rib check"
-# BIXL Skills ships as ONE plugin zip. This builds it, tags bixl-skills-v<version>,
+# BIXL Skills ships as ONE plugin zip, always named BIXL-skills.zip so the README
+# link .../releases/latest/download/BIXL-skills.zip never changes. This builds it, tags bixl-skills-v<version>,
 # and publishes a release with the zip attached and the per-skill versions appended
 # to the notes. Bump each changed skill's description stamp ("v1.16 · ...") first.
 # Run each skill's tests first: python -m unittest discover -s tests
@@ -10,10 +11,7 @@ version=$1; notes=$2
 [ -n "$notes" ] || { echo "usage: ./release.sh <version> <notes>" >&2; exit 1; }
 tag="bixl-skills-v$version"
 ./build-plugin.sh "$version"
-sed -i -E "s#^\[Download latest\].*#[Download latest]\(../../releases/download/$tag/bixl-skills-$version.zip\) ($tag)#" README.md
-git commit -q -m "README: $tag download link" README.md
-git push -q origin HEAD
 git tag -a "$tag" -m "BIXL Skills $version"
 git push -q origin "$tag"
 printf '%s\n\n### Skill versions\n%s\n' "$notes" "$(cat dist/skills.md)" > dist/notes.md
-gh release create "$tag" "dist/bixl-skills-$version.zip" --title "BIXL Skills $version" --notes-file dist/notes.md
+gh release create "$tag" dist/BIXL-skills.zip --title "BIXL Skills $version" --notes-file dist/notes.md

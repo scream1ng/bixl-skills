@@ -1,11 +1,11 @@
 #!/bin/sh
-# ./build-plugin.sh [version]  ->  dist/bixl-skills-<version>.zip
+# ./build-plugin.sh [version]  ->  dist/BIXL-skills.zip
 # One Claude plugin zip holding every skill folder (any dir with SKILL.md).
 # Layout: .claude-plugin/plugin.json + skills/<name>/ at the zip root.
 set -e
 cd "$(dirname "$0")"
 version=${1:-1.0.0}
-stage=$(mktemp -d); out="dist/bixl-skills-$version.zip"
+stage=$(mktemp -d); out="dist/BIXL-skills.zip"
 mkdir -p "$stage/.claude-plugin" "$stage/skills" dist
 for f in */SKILL.md; do
   d=$(dirname "$f"); cp -R "$d" "$stage/skills/$d"
