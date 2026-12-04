@@ -3,13 +3,13 @@
 Backwell IXL's assistant skills for sheet-metal engineering, in **one plugin**. One zip, nine skills.
 
 <p align="center">
-  <a href="../../releases/latest/download/BIXL-skills.zip"><b>⬇ Download BIXL-skills.zip</b></a>
+  <a href="../../releases/download/bixl-skills-v1.0/BIXL-skills-1.0.zip"><b>⬇ Download BIXL-skills-1.0.zip</b></a>
   &nbsp;·&nbsp; <a href="../../releases">Release notes</a>
 </p>
 
 ## Install
 
-1. Download **BIXL-skills.zip** (link above, always the latest).
+1. Download the zip (link above, always the latest).
 2. Upload it as a plugin in Claude. Do not unzip it.
 3. Ask for what you need; Claude picks the skill.
 
@@ -34,7 +34,7 @@ Skill versions are listed in each release's notes.
 <details>
 <summary>Maintainers: releasing</summary>
 
-See [`release.sh`](release.sh). Bump the changed skill's stamp in its `SKILL.md` description, then `./release.sh <version> "notes"`, or push `.github/plugin-releases/<version>.md` to `main`. Each skill's version is that stamp.
+See [`release.sh`](release.sh). Bump the changed skill's stamp in its `SKILL.md` description, then `./release.sh 1.1 "notes"`, or push `.github/plugin-releases/<version>.md` to `main`. Each skill's version is that stamp.
 </details>
 
 ---
