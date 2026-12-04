@@ -24,4 +24,8 @@ for f in */SKILL.md; do
   v=$(grep -m1 -oE '^description: "?v[0-9.]+' "$f" | grep -oE 'v[0-9.]+$' || true)
   echo "- $(dirname "$f") ${v:-unversioned}"
 done > dist/skills.md
+# Same versions into the README skill table's Version column.
+while read -r _ name v; do
+  sed -i -E "s#^(\| [^|]*\*\*$name\*\* \| )[^|]*\|#\1${v} |#" README.md
+done < dist/skills.md
 echo "$out ($(ls "$stage/skills" | wc -l | tr -d ' ') skills, $(du -h "$out" | cut -f1))"
