@@ -11,7 +11,7 @@ version=$1; notes=$2
 [ -n "$notes" ] || { echo "usage: ./release.sh <version> <notes>" >&2; exit 1; }
 tag="bixl-skills-v$version"
 ./build-plugin.sh "$version"
-sed -i -E "s#^  <a href=\"[^\"]*\"><b>Download[^<]*</b></a>#  <a href=\"../../releases/download/$tag/BIXL-skills-$version.zip\"><b>Download BIXL-skills-$version.zip</b></a>#" README.md
+sed -i.bak -E "s#^  <a href=\"[^\"]*\"><b>Download[^<]*</b></a>#  <a href=\"../../releases/download/$tag/BIXL-skills-$version.zip\"><b>Download BIXL-skills-$version.zip</b></a>#" README.md && rm -f README.md.bak
 git commit -q -m "README: $tag download link" README.md
 git push -q origin HEAD
 git tag -a "$tag" -m "BIXL Skills $version"

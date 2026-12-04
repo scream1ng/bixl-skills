@@ -26,6 +26,6 @@ for f in */SKILL.md; do
 done > dist/skills.md
 # Same versions into the README skill table's Version column.
 while read -r _ name v; do
-  sed -i -E "s#^(\| [^|]*\*\*$name\*\* \| )[^|]*\|#\1${v} |#" README.md
+  sed -i.bak -E "s#^(\| [^|]*\*\*$name\*\* \| )[^|]*\|#\1${v} |#" README.md && rm -f README.md.bak
 done < dist/skills.md
 echo "$out ($(ls "$stage/skills" | wc -l | tr -d ' ') skills, $(du -h "$out" | cut -f1))"
