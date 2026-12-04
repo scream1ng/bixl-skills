@@ -1,0 +1,22 @@
+#!/bin/sh
+# ./build-plugin.sh [version]  ->  dist/bixl-skills-<version>.zip
+# One Claude plugin zip holding every skill folder (any dir with SKILL.md).
+# Layout: .claude-plugin/plugin.json + skills/<name>/ at the zip root.
+set -e
+cd "$(dirname "$0")"
+version=${1:-1.0.0}
+stage=$(mktemp -d); out="dist/bixl-skills-$version.zip"
+mkdir -p "$stage/.claude-plugin" "$stage/skills" dist
+for f in */SKILL.md; do
+  d=$(dirname "$f"); cp -R "$d" "$stage/skills/$d"
+done
+cat > "$stage/.claude-plugin/plugin.json" <<JSON
+{
+  "name": "bixl-skills",
+  "version": "$version",
+  "description": "Backwell IXL skills: costing, CAD design, drawings, fixtures, backbar, ICL, PFC, SOP, CAD compare"
+}
+JSON
+rm -f "$out"
+(cd "$stage" && zip -qr "$OLDPWD/$out" . -x '*__pycache__*' '*.pyc' '*.DS_Store' '*.fixture-cache*')
+echo "$out ($(ls "$stage/skills" | wc -l | tr -d ' ') skills, $(du -h "$out" | cut -f1))"

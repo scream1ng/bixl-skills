@@ -1,3 +1,4 @@
 .fixture-cache/
 __pycache__/
 plan/
+dist/
