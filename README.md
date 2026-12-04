@@ -3,7 +3,7 @@
 Backwell IXL's assistant skills for sheet-metal engineering, in **one plugin**. One zip, nine skills.
 
 <p align="center">
-  <a href="../../releases/download/bixl-skills-v1.0/BIXL-skills-1.0.zip"><b>⬇ Download BIXL-skills-1.0.zip</b></a>
+  <a href="../../releases/download/bixl-skills-v1.0/BIXL-skills-1.0.zip"><b>Download BIXL-skills-1.0.zip</b></a>
   &nbsp;·&nbsp; <a href="../../releases">Release notes</a>
 </p>
 

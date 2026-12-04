@@ -21,7 +21,7 @@ jobs:
             version=$(basename "$f" .md); tag="bixl-skills-v$version"
             gh release view "$tag" >/dev/null 2>&1 && continue
             ./build-plugin.sh "$version"
-            sed -i -E "s#^  <a href=\"[^\"]*\"><b>⬇ Download[^<]*</b></a>#  <a href=\"../../releases/download/$tag/BIXL-skills-$version.zip\"><b>⬇ Download BIXL-skills-$version.zip</b></a>#" README.md
+            sed -i -E "s#^  <a href=\"[^\"]*\"><b>Download[^<]*</b></a>#  <a href=\"../../releases/download/$tag/BIXL-skills-$version.zip\"><b>Download BIXL-skills-$version.zip</b></a>#" README.md
             printf '%s\n\n### Skill versions\n%s\n' "$(cat "$f")" "$(cat dist/skills.md)" > dist/notes.md
             gh release create "$tag" "dist/BIXL-skills-$version.zip" --target "$GITHUB_SHA" --title "BIXL Skills $version" --notes-file dist/notes.md
           done
