@@ -19,15 +19,15 @@ To update: download the new zip and upload it again.
 
 | Skill | Version | What it does |
 |---|---|---|
-| 💰 **costing** | v1.6 | Fabrication cost estimate from a drawing or STEP |
-| 📐 **design-engineer** | v1.8 | Ideas, photos or STEP into CAD or visual models |
-| 📄 **draft-drawing** | v1.3 | A3 shop drawing from a STEP file |
-| 🔧 **design-fixture** | v1.15 | Weld and checking fixtures from STEP or drawing |
-| 📏 **design-backbar** | v1.7 | Backgauge jig plates for non-parallel bend edges |
-| 🔍 **cad-compare** | v1.0 | What changed between two STEP revisions, as an HTML report |
-| ✅ **draft-icl** | v1.2 | Inspection check list (ICL) on the company Excel form |
-| 🔀 **draft-pfc** | v1.2 | Process flow chart (PFC) from a D365 BOM |
-| 📝 **draft-sop** | v1.0 | Picture-first SOP on the IXL Word template |
+| **costing** | v1.6 | Fabrication cost estimate from a drawing or STEP |
+| **design-engineer** | v1.8 | Ideas, photos or STEP into CAD or visual models |
+| **draft-drawing** | v1.3 | A3 shop drawing from a STEP file |
+| **design-fixture** | v1.15 | Weld and checking fixtures from STEP or drawing |
+| **design-backbar** | v1.7 | Backgauge jig plates for non-parallel bend edges |
+| **cad-compare** | v1.0 | What changed between two STEP revisions, as an HTML report |
+| **draft-icl** | v1.2 | Inspection check list (ICL) on the company Excel form |
+| **draft-pfc** | v1.2 | Process flow chart (PFC) from a D365 BOM |
+| **draft-sop** | v1.0 | Picture-first SOP on the IXL Word template |
 
 Versions update automatically on each release; release notes list them too.
 
