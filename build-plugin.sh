@@ -14,7 +14,7 @@ cat > "$stage/.claude-plugin/plugin.json" <<JSON
 {
   "name": "bixl-skills",
   "version": "$version",
-  "description": "Backwell IXL skills: costing, CAD design, drawings, fixtures, backbar, ICL, PFC, SOP, CAD compare"
+  "description": "BIXL Skills (Backwell IXL): costing, CAD design, drawings, fixtures, backbar, ICL, PFC, SOP, CAD compare"
 }
 JSON
 rm -f "$out"
