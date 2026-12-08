@@ -12,7 +12,7 @@ version=$1; notes=$2
 tag="bixl-skills-v$version"
 ./build-plugin.sh "$version"
 sed -i.bak -E "s#^  <a href=\"[^\"]*\"><b>Download[^<]*</b></a>#  <a href=\"../../releases/download/$tag/BIXL-skills-$version.zip\"><b>Download BIXL-skills-$version.zip</b></a>#" README.md && rm -f README.md.bak
-git commit -q -m "README: $tag download link" README.md
+git commit -q -m "Release $tag: README download link, plugin.json version" README.md .claude-plugin/plugin.json
 git push -q origin HEAD
 git tag -a "$tag" -m "BIXL Skills $version"
 git push -q origin "$tag"

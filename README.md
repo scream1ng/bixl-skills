@@ -9,11 +9,13 @@ Backwell IXL's assistant skills for sheet-metal engineering, in **one plugin**. 
 
 ## Install
 
-1. Download the zip (link above, always the latest).
-2. Upload it as a plugin in Claude. Do not unzip it.
+1. claude.ai → Customize → Plugins → Add → Add marketplace → paste `scream1ng/bixl-skills`.
+2. Keep **Sync automatically** on → Sync, then enable **bixl-skills**.
 3. Ask for what you need; Claude picks the skill.
 
-To update: download the new zip and upload it again.
+Updates arrive by themselves with each release. Already uploaded the zip? Remove that plugin first, or every skill shows twice. On a Team or Enterprise plan an admin may need to allow the marketplace.
+
+No marketplace? Download the zip (link above), upload it as a plugin, do not unzip it. To update, upload the new zip.
 
 ## What's inside
 
