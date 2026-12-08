@@ -2,10 +2,6 @@
   "name": "bixl-skills",
   "owner": { "name": "scream1ng" },
   "plugins": [
-    {
-      "name": "bixl-skills",
-      "source": "./",
-      "description": "BIXL Skills (Backwell IXL): costing, CAD design, drawings, fixtures, backbar, ICL, PFC, SOP, CAD compare"
-    }
+    { "name": "bixl-skills", "source": "./", "description": "BIXL Skills (Backwell IXL): costing, CAD design, drawings, fixtures, backbar, ICL, PFC, SOP, CAD compare" }
   ]
 }

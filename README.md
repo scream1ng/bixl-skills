@@ -1,11 +1,6 @@
 # BIXL Skills
 
-Backwell IXL's assistant skills for sheet-metal engineering, in **one plugin**. One zip, nine skills.
-
-<p align="center">
-  <a href="../../releases/download/bixl-skills-v1.0/BIXL-skills-1.0.zip"><b>Download BIXL-skills-1.0.zip</b></a>
-  &nbsp;·&nbsp; <a href="../../releases">Release notes</a>
-</p>
+Backwell IXL's assistant skills for sheet-metal engineering, in **one plugin**. Nine skills.
 
 ## Install
 
@@ -13,9 +8,7 @@ Backwell IXL's assistant skills for sheet-metal engineering, in **one plugin**. 
 2. Keep **Sync automatically** on → Sync, then enable **bixl-skills**.
 3. Ask for what you need; Claude picks the skill.
 
-Updates arrive by themselves with each release. Already uploaded the zip? Remove that plugin first, or every skill shows twice. On a Team or Enterprise plan an admin may need to allow the marketplace.
-
-No marketplace? Download the zip (link above), upload it as a plugin, do not unzip it. To update, upload the new zip.
+Updates arrive by themselves with each new plugin version. Already uploaded the zip? Remove that plugin first, or every skill shows twice. On a Team or Enterprise plan an admin may need to allow the marketplace.
 
 ## What's inside
 
@@ -31,19 +24,13 @@ No marketplace? Download the zip (link above), upload it as a plugin, do not unz
 | **draft-pfc** | v1.2 | Process flow chart (PFC) from a D365 BOM |
 | **draft-sop** | v1.0 | Picture-first SOP on the IXL Word template |
 
-Versions update automatically on each release; release notes list them too.
-
-<details>
-<summary>Maintainers: releasing</summary>
-
-See [`release.sh`](release.sh). Bump the changed skill's stamp in its `SKILL.md` description, then `./release.sh 1.1 "notes"`, or push `.github/plugin-releases/<version>.md` to `main`. Each skill's version is that stamp.
-</details>
+Each skill's version is the `vX.Y` stamp in its `SKILL.md` description. The plugin version is in [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json); raise it with every change colleagues should get.
 
 ---
 
 ## design-fixture
 
-[SKILL.md](design-fixture/SKILL.md) · local scripts need [`scripts/requirements.txt`](design-fixture/scripts/requirements.txt) (OCP 7.8.x)
+[SKILL.md](skills/design-fixture/SKILL.md) · local scripts need [`scripts/requirements.txt`](skills/design-fixture/scripts/requirements.txt) (OCP 7.8.x)
 
 ![Stage gates](flow.svg)
 
@@ -53,7 +40,7 @@ Default construction is 5 mm laser-cut tab-and-slot ribs. Blocks (weld) and prin
 
 ## draft-drawing
 
-[SKILL.md](draft-drawing/SKILL.md) · local scripts need [`scripts/requirements.txt`](draft-drawing/scripts/requirements.txt) (OCP 7.8.x, matplotlib)
+[SKILL.md](skills/draft-drawing/SKILL.md) · local scripts need [`scripts/requirements.txt`](skills/draft-drawing/scripts/requirements.txt) (OCP 7.8.x, matplotlib)
 
 ![Workflow](draft-flow.svg)
 
@@ -63,7 +50,7 @@ STEP file in, measured numbers out: overall size, flanges, bends, hole and slot 
 
 ## costing
 
-[SKILL.md](costing/SKILL.md) · `calculate.py` is standard-library Python; STEP geometry and nesting need [`scripts/requirements.txt`](costing/scripts/requirements.txt) (OCP 7.8.x, shapely, scipy, matplotlib)
+[SKILL.md](skills/costing/SKILL.md) · `calculate.py` is standard-library Python; STEP geometry and nesting need [`scripts/requirements.txt`](skills/costing/scripts/requirements.txt) (OCP 7.8.x, shapely, scipy, matplotlib)
 
 ![Workflow](costing-flow.svg)
 
@@ -71,7 +58,7 @@ Drawing in, internal budget estimate out: per-part laser, bend, weld and finish 
 
 ## design-backbar
 
-[SKILL.md](design-backbar/SKILL.md) · scripts in `scripts/`; they need `cadquery-ocp` 7.8.x, `ezdxf` and `numpy` (installed by `uv run`, see the skill)
+[SKILL.md](skills/design-backbar/SKILL.md) · scripts in `scripts/`; they need `cadquery-ocp` 7.8.x, `ezdxf` and `numpy` (installed by `uv run`, see the skill)
 
 ![Workflow](backbar-flow.svg)
 
@@ -79,7 +66,7 @@ STEP of the formed part in (a supplied flat pattern is used if present, otherwis
 
 ## design-engineer
 
-[SKILL.md](design-engineer/SKILL.md) · `surface_from_grid.py` and the stage-preview generator `preview.py` need [`scripts/requirements.txt`](design-engineer/scripts/requirements.txt) (build123d 0.13, OCP 8.0, scipy, Pillow)
+[SKILL.md](skills/design-engineer/SKILL.md) · `surface_from_grid.py` and the stage-preview generator `preview.py` need [`scripts/requirements.txt`](skills/design-engineer/scripts/requirements.txt) (build123d 0.13, OCP 8.0, scipy, Pillow)
 
 ![Workflow](engineer-flow.svg)
 
@@ -87,7 +74,7 @@ References, ideas or an existing STEP in; an editable build123d model, a Blender
 
 ## draft-icl
 
-Formerly `design-icl`. [SKILL.md](draft-icl/SKILL.md) · preview needs only Python; Excel export needs [`scripts/requirements.txt`](draft-icl/scripts/requirements.txt) (CairoSVG, lxml, pypdf) plus the system Cairo library
+Formerly `design-icl`. [SKILL.md](skills/draft-icl/SKILL.md) · preview needs only Python; Excel export needs [`scripts/requirements.txt`](skills/draft-icl/scripts/requirements.txt) (CairoSVG, lxml, pypdf) plus the system Cairo library
 
 ![Workflow](icl-flow.svg)
 
@@ -95,7 +82,7 @@ A STEP file or dimensioned drawing in; a process-specific check list and a dimen
 
 ## draft-pfc
 
-[SKILL.md](draft-pfc/SKILL.md) · import, preview and Excel export need only Python; optional CAD isometric views need [`scripts/render-requirements.txt`](draft-pfc/scripts/render-requirements.txt) (cadquery, numpy, Pillow)
+[SKILL.md](skills/draft-pfc/SKILL.md) · import, preview and Excel export need only Python; optional CAD isometric views need [`scripts/render-requirements.txt`](skills/draft-pfc/scripts/render-requirements.txt) (cadquery, numpy, Pillow)
 
 ![Workflow](pfc-flow.svg)
 
@@ -103,7 +90,7 @@ A D365 BOM or the draft calc parts table (spreadsheet or screenshot) in, plus op
 
 ## draft-sop
 
-[SKILL.md](draft-sop/SKILL.md) · needs `python-docx` and `Pillow`; `--render` uses LibreOffice
+[SKILL.md](skills/draft-sop/SKILL.md) · needs `python-docx` and `Pillow`; `--render` uses LibreOffice
 
 ![Workflow](sop-flow.svg)
 
@@ -111,7 +98,7 @@ Photos in, one dressed photo per step with red marks and numbered callouts, one 
 
 ## cad-compare
 
-[SKILL.md](cad-compare/SKILL.md) · the engine `scripts/cadcmp.py` is embedded in SKILL.md and written out on first use; needs `cadquery-ocp` 8.x, `vtk`, `numpy`, `Pillow`, `scipy` (`playwright` optional, for screenshots)
+[SKILL.md](skills/cad-compare/SKILL.md) · the engine `scripts/cadcmp.py` is embedded in SKILL.md and written out on first use; needs `cadquery-ocp` 8.x, `vtk`, `numpy`, `Pillow`, `scipy` (`playwright` optional, for screenshots)
 
 ![Workflow](compare-flow.svg)
 
