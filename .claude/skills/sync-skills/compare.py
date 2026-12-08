@@ -12,6 +12,7 @@ import json, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+SKILLS = ROOT / 'skills'
 SKIP_DIRS = {'agents', '__pycache__', '.pytest_cache', '.fixture-cache'}
 STAMP = re.compile(rb'^(description: "?)v[0-9.]+ \xc2\xb7 ', re.M)
 
@@ -32,21 +33,27 @@ def version(text):
     m = re.search(rb'^description: "?v(\d+)\.(\d+)', text or b'', re.M)
     return (int(m[1]), int(m[2])) if m else (0, 0)
 
+def show(rev, path):
+    # Skills lived at <name>/ before moving to skills/<name>/; older revisions hold the old path.
+    for p in (path, path.removeprefix('skills/')):
+        if git('ls-tree', rev, '--', p):
+            return norm(p, git('show', f'{rev}:{p}'))
+    return None
+
 def compare(name, synced):
-    # Base = last plugin release; per-skill tags are the pre-plugin history.
+    # Base = last plugin version tag; per-skill tags are the pre-plugin history.
     tags = [t for pat in ('bixl-skills-v*', f'{name}-v*')
             for t in git('tag', '--list', pat, '--sort=-v:refname').decode().split()]
-    tag = next((t for t in tags if git('ls-tree', t, '--', f'{name}/SKILL.md')), None)
-    tracked = {f[len(name) + 1:] for f in git('ls-files', '-co', '--exclude-standard', name).decode().splitlines()}
+    tag = next((t for t in tags if git('ls-tree', t, '--', f'skills/{name}/SKILL.md', f'{name}/SKILL.md')), None)
+    prefix = f'skills/{name}/'
+    tracked = {f[len(prefix):] for f in git('ls-files', '-co', '--exclude-standard', prefix).decode().splitlines()}
     out = {}
-    for f in sorted(files(synced) | (files(ROOT / name) & tracked)):
-        path = f'{name}/{f}'
+    for f in sorted(files(synced) | (files(SKILLS / name) & tracked)):
+        path = prefix + f
         s, r = norm(path, read(synced / f)), norm(path, read(ROOT / path))
         if s == r:
             continue
-        b = None
-        if tag and git('ls-tree', tag, '--', path):
-            b = norm(path, git('show', f'{tag}:{path}'))
+        b = show(tag, path) if tag else None
         if s is None:
             kind = 'missing' if b is not None else 'ahead'
         elif s == b or (r != s and in_history(path, s)):
@@ -59,8 +66,8 @@ def compare(name, synced):
     return tag, out
 
 def in_history(path, data):
-    for c in git('log', '--format=%H', '--', path).decode().split():
-        if git('ls-tree', c, '--', path) and norm(path, git('show', f'{c}:{path}')) == data:
+    for c in git('log', '--format=%H', '--', path, path.removeprefix('skills/')).decode().split():
+        if show(c, path) == data:
             return True
     return False
 
@@ -99,7 +106,7 @@ def main():
         sys.exit('usage: compare.py [--apply <skill>] [--copy <dir>]')
     apply = args.get('--apply')
     root = synced_root(args.get('--copy'))
-    names = [apply] if apply else sorted(p.parent.name for p in ROOT.glob('*/SKILL.md'))
+    names = [apply] if apply else sorted(p.parent.name for p in SKILLS.glob('*/SKILL.md'))
     for name in names:
         synced = root / name
         if not (synced / 'SKILL.md').is_file():
@@ -110,7 +117,7 @@ def main():
         blocked = pull and any(k != 'pull' for k in diff.values())
         blocked = blocked or 'conflict' in diff.values()
         state = 'STOP' if blocked else 'PULL' if pull else 'REPO AHEAD' if diff else 'in sync'
-        old = version(read(ROOT / name / 'SKILL.md'))
+        old = version(read(SKILLS / name / 'SKILL.md'))
         new = max(version(read(synced / 'SKILL.md')), (old[0], old[1] + 1))
         print(f'{name}: {state}' + (f' (last {tag}, next v{new[0]}.{new[1]})' if pull else ''))
         for f, k in diff.items():
@@ -119,8 +126,8 @@ def main():
             if state != 'PULL':
                 sys.exit(f'not applied: {name} is {state}')
             for f in pull:
-                (ROOT / name / f).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(synced / f, ROOT / name / f)
+                (SKILLS / name / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(synced / f, SKILLS / name / f)
 
 if __name__ == '__main__':
     main()

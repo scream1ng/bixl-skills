@@ -1,0 +1,7 @@
+{
+  "name": "bixl-skills",
+  "version": "1.0.0",
+  "description": "BIXL Skills (Backwell IXL): costing, CAD design, drawings, fixtures, backbar, ICL, PFC, SOP, CAD compare",
+  "author": { "name": "scream1ng" },
+  "repository": "https://github.com/scream1ng/bixl-skills"
+}
