@@ -8,7 +8,7 @@ Read the original STEP/drawing; preserve source filename, SHA-256, units, revisi
 
 Measure bounding boxes, sheet thickness, candidate datum faces, holes/slots, bend axes/radii, flange faces/trim edges and obstructions. Record each flange F01, F02, etc. with source body and face/edge descriptors, area/extents, local normal and proposed checks. CAD topology indices alone may change after reimport: retain geometric descriptors and source identity.
 
-Choose a stable loading orientation and save the right-handed source-to-fixture rigid transform. Plan complete-part loading, locating-pin engagement and release before placing checking details. For an assembly, inspect the completed assembly unless the user requests process-stage checks; do not relocate every constituent independently as if still welding it.
+Keep the base parallel to datum A with straight edges parallel to B and C (SKILL.md → Base plate from the part datums). Choose a stable loading orientation and save the right-handed source-to-fixture rigid transform. Plan complete-part loading, locating-pin engagement and release before placing checking details. For an assembly, inspect the completed assembly unless the user requests process-stage checks; do not relocate every constituent independently as if still welding it.
 
 ## Datums and inspection plan
 

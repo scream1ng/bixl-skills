@@ -64,7 +64,7 @@ GLYPHS = {
     "0": "abcdef", "1": "bc", "2": "abdeg1g2", "3": "abcdg1g2",
     "4": "bcfg1g2", "5": "acdfg1g2", "6": "acdefg1g2", "7": "abc",
     "8": "abcdefg1g2", "9": "abcdfg1g2",
-    "A": "abcefg1g2", "B": "abcdefg1g2", "C": "adef", "D": "abcdef",
+    "A": "abcefg1g2", "B": "abcdg2lm", "C": "adef", "D": "abcdef",
     "E": "adefg1g2", "F": "aefg1g2", "G": "acdefg2", "H": "bcefg1g2",
     "I": "adlm", "J": "bcde", "K": "efg1ik", "L": "def", "M": "bcefhi",
     "N": "bcefn", "O": "abcdef", "P": "abefg1g2", "Q": "abcdefk",
@@ -399,6 +399,14 @@ def build_order_marks(spec, plates, parameters, edge_clearance):
                 if not found:
                     raise ValueError(f"No room on {seat['name']} to etch build-order number {number[n]} beside {n}: pass explicit etch_marks")
                 taken.append(found[1]); marks += found[0]
+        from base_datum import audit, etch_marks
+        report = audit(spec)
+        if (report.get("base") or {}).get("name") == seat["name"]:
+            # seat frame is world XY, so only its origin offsets the marks
+            found, missing = etch_marks(affinity.translate(poly(seat), float(o[0]), float(o[1])), report,
+                                        [affinity.translate(g, float(o[0]), float(o[1])) for g in taken])
+            marks += [{**m, "at": [m["at"][0] - float(o[0]), m["at"][1] - float(o[1])]} for m in found]
+            seat["datum_marks"] = {"etched": [m["text"] for m in found], "no_room": missing}
         seat["etch_marks"] = marks
     return [{"number": int(number[n]), "name": n, "part_number": by[n].get("part_number"), "seat": by[n].get("seat")} for n in order]
 
@@ -575,6 +583,7 @@ def nest(spec, dxf_path, only=None, thickness_mm=None):
         "etch_labels": len(plates) if parameters["name_labels"] else 0,
         "etch_style": parameters["etch_style"],
         "build_order": fit_up,
+        "datum_marks": next((d["datum_marks"] for d in spec["plates"] if d.get("datum_marks")), None),
         "etch_polylines": len(etch),
         "etch_source_segments": etch_source_segments,
         "etch_text_entities": len(text_entities),

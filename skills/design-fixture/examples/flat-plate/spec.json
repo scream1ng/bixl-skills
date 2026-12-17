@@ -1646,5 +1646,6 @@
         }
       }
     ]
-  }
+  },
+  "base_stiffness_exception": {"reason": "Regression example kept with separate rib groups; not for production use."}
 }

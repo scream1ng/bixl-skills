@@ -91,9 +91,16 @@ def generate(spec_path, out):
                                **compact_mesh(triangles(box), 400)})
             features.append({'id': f['id'], 'status': row['status'], 'point': row['outer_point_mm'],
                              'covered_by': [c['kind'] + ' ' + c['id'] for c in row['covered_by']]})
+    from base_datum import plan as base_plan
+    work = [c['positions'] for c in components if c['group'] == 'workpiece']
+    sized = json.loads(json.dumps(spec))                # show the trimmed base the concept will build, not the drawn rectangle
+    if sized.get('plates'):
+        from base_lighten import lighten
+        lighten(sized, cutouts=False)
+    base = base_plan(sized, [xy for p in work for xy in zip(p[0::3], p[1::3])], min(min(p[2::3]) for p in work))
     scene = {'schema_version': 'fixture-datum-preview-1', 'project_id': spec['project_id'],
         'revision': spec['revision'], 'units': 'mm', 'authoritative': False, 'components': components,
-        'markers': points, 'features': features, 'primary_surface': primary, 'locating_groups': spec.get('locating_groups', []),
+        'markers': points, 'features': features, 'primary_surface': primary, 'base_datum': base, 'locating_groups': spec.get('locating_groups', []),
         'counts': {role: sum(1 for p in points if p['role'] == role) for role in list(ROLES) + ['Clamp']}}
     payload = json.dumps(scene, separators=(',', ':'), allow_nan=False).replace('<', '\\u003c')
     (out / 'datum-scene.json').write_text(payload)
@@ -104,6 +111,7 @@ def generate(spec_path, out):
         'marker_ids': [p['name'] for p in points], 'counts': scene['counts'],
         'off_surface': [p['name'] for p in points if p['off_surface']],
         'primary_surface': primary['status'], 'off_primary': [p['name'] for p in points if p.get('off_primary')],
+        'base_datum_notes': base['notes'],
         'features_without_check': [f['id'] for f in features if f['status'] != 'pass'],
         'scene_sha256': digest(scene), 'authoritative': False}
 

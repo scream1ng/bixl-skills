@@ -43,7 +43,7 @@ All values are millimetres in one right-handed fixture frame. Recommended: base 
 - `contacts`: names from the contact schedule carried by this plate; empty for non-locating plates.
 - `seat` (optional): name of the plate that receives this plate's two tabs. A seated plate must be vertical (`v = +z`) with its bottom edge on local `y = 0`. Only one seat plate is supported, and its frame must be world XY (`origin` x, y = 0, `u = +x`, `v = +y`).
 - `rests_on` (optional): a stacked plate lying flat (`w = +z`, same `u`) on the top face of the named plate and wholly on it — spacers and low clamp mounts. No tabs (welded round the edge); a clamp mount plate stacked this way passes the mounting-height rule when within half a plate of the clamped face, and its screw positions get D6 clearance holes in the plate below.
-- `brace_merge_exception` (optional): `{"with": "<other brace>", "reason": "<user's words>"}` keeps two parallel braces under 50 mm apart; the pair reports unknown, never pass. Default is one common brace.
+- `brace_merge_exception` (optional): `{"with": "<other brace>", "reason": "<user's words>"}` keeps two parallel braces under 50 mm apart, or any two parallel uprights under 25 mm face to face; the pair reports unknown, never pass. Default is one common brace.
 - Written by the scripts: `area_mm2`, `nest_rotation_degrees`, `nest_offset`; tabs are added to `outer` and slots to the seat's `holes`.
 
 Draw `outer` without tabs: a rectangle plus required contact lands, joint slots and clearances.
@@ -91,6 +91,22 @@ Draw `outer` without tabs: a rectangle plus required contact lands, joint slots 
 Follow [hole-slot-locating.md](hole-slot-locating.md) for feature selection, ground dowels, separate mounting fits, release checks and the explicit CAD/constraint-analysis boundary. Retain the measured feature identities, pin definitions and finishing operations in `requirements` and the four delivery records. Additional project fields are not automatically interpreted by the bundled planar-contact scripts. A pin supplies locating rank only through `pin_bearings: [{"pin": "P1", "point": [x,y,z], "axis": [0,0,1]}]` (point on the pin axis at the bore, unit axis) with `type: "round"` (2 rows across the axis) or `"diamond"` plus unit `relief_direction` (1 row across it) and `part` on its `pin_locators` entry. Name the pin id in `locating_groups` and in each loading stage's `pins` list; the rows are idealised zero-clearance bearings, so hole clearance and pin fit stay separate checks. Each pin record may name its pad plate as `pad`: that plate is then treated as a cap (two tabs from the cheeks under it) and uses the standard pin-pad ligament instead of `min_width_mm`.
 
 Keep the DXF laser profile and finished STEP geometry tied to explicit finishing operations when an undersize pilot is reamed. Compare each export against its intended manufacturing stage; do not silently substitute a different hole size or ignore a failed roundtrip check.
+
+## Base datum (v1.18)
+
+All optional; the check runs without them. See SKILL.md → Base plate from the part datums.
+
+```json
+"base_datum": {"part": "Bracket", "datum_source": "drawing 1234 rev C", "method": "on_edge", "max_edge_kg": 15, "limit_mm": 0.2},
+"base_datum_waivers": [{"item": "primary", "user_quote": "<user's words>"}]
+```
+
+- `part`: reference part (default: the part with the first Primary contact). `method`: `on_edge` or `flat` (default: by weight).
+- Side datums come from that part's `Secondary`/`Tertiary` contacts, else from its `pin_bearings` (sizes to the pin centre).
+- `base_stiffness: {"load_n": 1000, "limit_mm": 0.1}` (top level) sets the bending screen; `base_stiffness_exception: {"reason": "<user's words>"}` accepts a fail as `exception`.
+- `"base_trim": false` (top level) keeps the drawn base outline; by default a rectangular base is trimmed to what stands on it. `base_datum.bolted: true` skips the tipping check.
+- `"base_lighten": false` (top level) keeps a laser-cut base solid; by default `base_lighten.py` adds cutouts and lists them in the seat plate's `windows`.
+- A non-whole height or offset names the next whole size up: move the base edge or the pad height, never the part datum.
 
 ## Not automated
 

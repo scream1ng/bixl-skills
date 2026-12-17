@@ -49,6 +49,8 @@ def build(spec_file,out,step=True,insertion=True,render=True,log=print):
     log('cap joints');caps=cap_joints.design(spec,log)
     log('tabs/slots');tabs=tabs_slots.design(spec,log)
     log('clamp mounts');clamps=clamp_mount.mount(spec)
+    from base_lighten import lighten
+    light=lighten(spec)
     import mount_compactness
     compact=mount_compactness.audit(spec)
     import cross_support
@@ -73,6 +75,12 @@ def build(spec_file,out,step=True,insertion=True,render=True,log=print):
             from render_review import render as render_views
             log('review images');render_views(step_path,delivery,rev,mount_heights=cad['mounting_height'])
     details={'cap_joints':caps,'tab_slot_design':tabs,'clamp_mounts':clamps,'width_audit':width,'cutting_audit':nest,'cad_audit':cad,'mount_compactness':compact,'cross_support':crossing}
+    import base_datum
+    shapes=export_step.read_step(step_path) if step else None
+    details['base_lighten']=light
+    import base_stiffness
+    details['base_stiffness']=stiff=base_stiffness.audit(spec)
+    details['base_datum']=datum_base=base_datum.audit(spec,shapes)
     for name,data in details.items():write_json(work/f'{name}.json',data)
     write_json(work/'plates.json',spec['plates'])
     checks=[check('tab_slot_seat_bridge','pass' if tabs['minimum_seat_cutout_bridge_mm']>=tabs['params']['min_bridge_mm']-1e-6 else 'fail',
@@ -83,6 +91,8 @@ def build(spec_file,out,step=True,insertion=True,render=True,log=print):
                   'mounting geometry; clamp seating/motion/strength remain separate',['measurements.clamp_mounts'])]
     checks.append(check('cross_support',crossing['status'],crossing,'every seated upright crossed by a perpendicular member',None,crossing['scope'],['measurements.cross_support']))
     checks.append(check('mount_compactness',compact['status'],compact,'justify platform extensions and compare compact alternatives','mm','hardware and joint feature sizing screen',['measurements.mount_compactness']))
+    checks.append(check('base_stiffness',stiff['status'] if stiff['status'] in ('pass','fail','exception') else 'unknown',stiff,f"{stiff.get('limit_mm')} mm under {stiff.get('load_n')} N",'mm',stiff.get('scope','no seat plate'),['measurements.base_stiffness']))
+    checks.append(check('base_datum',datum_base['status'],datum_base,'A parallel to the base; B and C base edges parallel, square and whole mm away','mm',datum_base['scope'],['measurements.base_datum']))
     for name in GEOMETRY_CHECKS:
         if name in {c['name'] for c in checks}:continue
         checks.append(check(name,cad['check_statuses'][name] if cad else 'unknown',

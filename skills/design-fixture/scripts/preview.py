@@ -36,8 +36,10 @@ def evaluate(spec_path, kind, construction, out):
         import mount_compactness
         caps = cap_design(spec, lambda *args: None)
         tabs = design(spec, lambda *args: None); mount(spec)
+        from base_lighten import lighten
+        light = lighten(spec)
         audit = {'cap_joints': caps, 'material_width': audit_width.audit(spec, tabs['tabs']), 'cross_support': cross_support.audit(spec),
-                 'mount_compactness': mount_compactness.audit(spec), 'brace_merge': brace_merge.audit(spec)}
+                 'mount_compactness': mount_compactness.audit(spec), 'brace_merge': brace_merge.audit(spec), 'base_lighten': light}
         export(spec, target)
     else:
         audit = {}
@@ -72,11 +74,15 @@ def evaluate(spec_path, kind, construction, out):
         audit['interference'] = interference(spec, shapes)
     from flange_coverage import audit as flange_coverage
     audit['flange_coverage'] = flange_coverage(spec, shapes) if kind == 'checking' else {'status': 'not_applicable'}
+    from base_datum import audit as base_datum
+    audit['base_datum'] = base_datum(spec, shapes)
+    from base_stiffness import audit as base_stiffness
+    audit['base_stiffness'] = base_stiffness(spec) if construction == 'laser_rib' else {'status': 'not_applicable'}
     (out / 'audit.json').write_text(json.dumps(audit, indent=2))
     return spec, shapes, target, digest(evaluated), audit
 
 
-CHECKS = ('primary_surface', 'cap_joints', 'material_width', 'cross_support', 'mount_compactness', 'unload', 'pin_clearance', 'flange_coverage', 'brace_merge', 'interference')
+CHECKS = ('primary_surface', 'cap_joints', 'material_width', 'cross_support', 'mount_compactness', 'unload', 'pin_clearance', 'flange_coverage', 'brace_merge', 'interference', 'base_datum', 'base_stiffness')
 
 
 def failing_items(name, report):
@@ -90,6 +96,8 @@ def failing_items(name, report):
     if name == 'interference': return [f"{r['a']}x{r['b']}" for r in report['plate_intersections']] + [f"{r['plate']}x{r['part']}" for r in report['part_intersections']]
     if name == 'primary_surface': return [r['part'] for r in report['parts'] if r['status'] == 'fail']
     if name == 'brace_merge': return [f"{r['a']}+{r['b']}" for r in report['pairs'] if r['status'] == 'fail']
+    if name == 'base_stiffness': return [f"{r['deflection_mm']} mm over {r['span_mm']:g} mm" for r in report['directions'] if not r['ok']]
+    if name == 'base_datum': return [k for k, r in report['items'].items() if r['status'] == 'fail']
     if name == 'material_width': return [k for k, c in report['categories'].items() if c['failed']] + [f['plate'] if isinstance(f, dict) and 'plate' in f else str(f) for f in report['edge_pair']['failures']]
     return []
 
@@ -183,7 +191,7 @@ def generate(spec_path, out, kind='weld', construction='laser_rib', render=True)
     if render: render_png(step, out, spec['revision'], shapes=shapes)
     return {'html': str((out / 'preview.html').resolve()), 'evaluated_spec_sha256': evaluated_hash,
         'bytes': html_bytes, 'soft_target_met': html_bytes <= INLINE_HTML_TARGET, 'components': len(components),
-        'checks': checks, 'blocking': [], 'private_dir': str(out.resolve())}
+        'checks': checks, 'base': audit.get('base_lighten'), 'stiffness': audit.get('base_stiffness'), 'blocking': [], 'private_dir': str(out.resolve())}
 
 
 if __name__ == '__main__':
