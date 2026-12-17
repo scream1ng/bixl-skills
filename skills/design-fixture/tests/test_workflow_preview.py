@@ -171,7 +171,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(result['components'], len(ids))
         self.assertEqual(result['blocking'], [])
         self.assertEqual(set(result['checks']), {'primary_surface', 'cap_joints', 'material_width', 'cross_support', 'mount_compactness', 'unload', 'pin_clearance',
-                                                    'flange_coverage', 'brace_merge', 'interference'})
+                                                    'flange_coverage', 'brace_merge', 'interference', 'base_datum', 'base_stiffness'})
         self.assertEqual(result['checks']['unload'], 'unknown')
         self.assertEqual(result['checks']['interference'], 'pass')
         # A plate driven into another (as a cheek run through its cap) blocks the concept, not only finalization.

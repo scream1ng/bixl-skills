@@ -339,6 +339,12 @@ def run_concept(spec_path, out, record, png=False):
 def concept_line(result):
     """One line for the chat; the full result stays in OUT/result.json."""
     checks = ' '.join(f'{k}={v}' for k, v in sorted(result.get('checks', {}).items()))
+    base = result.get('base') or {}
+    if base.get('windows') is not None and base.get('size_mm'):
+        checks += f" base={base['size_mm'][0]:g}x{base['size_mm'][1]:g}mm {base['base_kg_before']}->{base['base_kg']}kg cutouts={base['windows']} trim={json.dumps(base['trim'])} spare_mm={json.dumps(base['spare_mm'], separators=(',', ':'))}"
+        stiff = result.get('stiffness') or {}
+        if stiff.get('directions'):
+            checks += f" bend_mm={max(r['deflection_mm'] for r in stiff['directions'])} rib_groups={len(stiff['rib_groups'])}"
     return f"blocking=[] {checks} html={result.get('html')} bytes={result.get('bytes')}"
 
 
@@ -350,7 +356,7 @@ def action_line(action, result, record):
                 f" open_items={len(record.get('open_items') or [])}")
     if action == 'datum':
         return (f"{head} html={result['html']} bytes={result['bytes']} off_surface={result['off_surface']}"
-                f" features_without_check={result['features_without_check']}")
+                f" features_without_check={result['features_without_check']} base_datum_notes={result['base_datum_notes']}")
     if action == 'datum-ok':
         return f"{head} datum_reviewed={datum_reviewed(record)}"
     if action == 'authorize':
@@ -428,7 +434,10 @@ def main():
                 result = finalize(a.spec, record, a.out)
                 if record['stage'] == 'finalized':   # approved in the HTML: deliver one zip, not loose files
                     save(a.record, record)
-                    from package_delivery import package_run
+                    if record['construction'] == 'printed_solid':   # flat: 2 STEP + 2 PNG, no STL/records
+                        from package_printed import package_run
+                    else:
+                        from package_delivery import package_run
                     result['package'] = str(package_run(a.spec, a.record, result['delivery'], a.out))
             if not isinstance(result, str): result = action_line(a.action, result, record)
         save(a.record, record)

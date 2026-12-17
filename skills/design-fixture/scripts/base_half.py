@@ -14,7 +14,7 @@ Usage:
   base_half.py evaluated-spec.json OUTDIR --cols 4 --rows 2 --pitch 170 --row-spacing 290 --thickness 10
 """
 from __future__ import annotations
-import argparse, json, sys
+import argparse, json, math, sys
 from pathlib import Path
 import numpy as np
 from shapely.geometry import Polygon, Point, box
@@ -33,8 +33,8 @@ def subplate_layout(sub, env_w, env_h, front, rear, dowels):
     if env_w > L - 2 * front:
         raise ValueError(f'stations span {env_w:.0f} mm; one half takes at most {L - 2 * front:.0f} mm: fewer --cols or a smaller --pitch')
     yc = sub['size_mm'][1] / 2
-    y0 = min(yc - env_h / 2 - front, min(mh['y_mm']) - b['y_margin_mm'])
-    y1 = max(yc + env_h / 2 + rear, max(mh['y_mm']) + b['y_margin_mm'])
+    y0 = math.floor(min(yc - env_h / 2 - front, min(mh['y_mm']) - b['y_margin_mm']))   # whole-mm depth: either long edge can be B
+    y1 = math.ceil(max(yc + env_h / 2 + rear, max(mh['y_mm']) + b['y_margin_mm']))
     if y0 < 0 or y1 > sub['size_mm'][1]:
         raise ValueError(f'stations need {y1 - y0:.0f} mm across; the sub-plate is {sub["size_mm"][1]} mm')
     loc = lambda x, y: (x - xi, y - y0)
@@ -59,6 +59,35 @@ def uprights(spec):
     return fp
 
 
+def whole_datums(spec, sx, sy):
+    """Nudge the stations (under 1 mm) so the first station's B and C datums are whole mm from the base edges."""
+    import base_datum
+    ref = base_datum.reference(spec)
+    for d in (ref['B'], ref['C']):
+        if not d: continue
+        i = next((i for i in (0, 1) if abs(abs(d['normal'][i]) - 1) < 1e-4), None)
+        if i == 0: sx += round(d['point'][0] + sx) - (d['point'][0] + sx)
+        if i == 1: sy += round(d['point'][1] + sy) - (d['point'][1] + sy)
+    return sx, sy
+
+
+def datum_edges(spec, res):
+    """B/C sizes of every station from the finished base edges, for etching and the setting-out sheet."""
+    import base_datum
+    ref, rows = base_datum.reference(spec), []
+    sx, sy = res['shift']
+    for k, (dx, dy) in enumerate(res['offsets'], 1):
+        row = {'station': k}
+        for key in 'BC':
+            d = ref[key]
+            if not d: continue
+            e = base_datum.check_edge(res['outline'], {**d, 'point': [d['point'][0] + dx + sx, d['point'][1] + dy + sy]})
+            row[key] = {'offset_mm': e.get('offset_mm'), 'straight_mm': round(e.get('straight_mm', 0), 1), 'status': e['status'], 'reason': e['reason'],
+                        'out': e.get('out'), 'ends': e.get('ends')}
+        rows.append(row)
+    return rows
+
+
 def slot(cx, cy, L, w):
     return box(cx - L / 2 + w / 2, cy - w / 2, cx + L / 2 - w / 2, cy + w / 2).union(
         Point(cx - L / 2 + w / 2, cy).buffer(w / 2, quad_segs=16)).union(Point(cx + L / 2 - w / 2, cy).buffer(w / 2, quad_segs=16))
@@ -68,6 +97,8 @@ def build(spec, cols, rows, pitch, row_spacing, thickness=10.0, front=20.0, rear
           window_clear=15.0, windows=True, mount='corner', dowels=True, sub=SUBPLATE, shift=(0.0, 0.0)):
     seat = next(p for p in spec['plates'] if p['name'] in {q.get('seat') for q in spec['plates']})
     sb = Polygon(seat['outer'])
+    light = [Polygon(w) for w in seat.get('windows', [])]      # the station's own cutouts: this base cuts its own
+    slots = [h for h in seat['holes'] if not any(Polygon(h).symmetric_difference(w).area < 1e-3 for w in light)]
     xs = [(-(cols - 1) / 2 + i) * pitch for i in range(cols)]
     offs = [(x, r * row_spacing) for r in range(rows) for x in xs]
     env = unary_union([translate(sb, dx, dy) for dx, dy in offs]).envelope
@@ -78,11 +109,12 @@ def build(spec, cols, rows, pitch, row_spacing, thickness=10.0, front=20.0, rear
         W, D = sp['W'], sp['D']
         sx, sy = sp['station_centre'][0] - (ox0 + ox1) / 2 + shift[0], sp['station_centre'][1] - (oy0 + oy1) / 2 + shift[1]
         outline = sp['outline']
+        sx, sy = whole_datums(spec, sx, sy)
     else:
         sx, sy = -ox0, -oy0 + front
         W, D = ox1 - ox0, oy1 - oy0 + front + rear
         outline = box(0, 0, W, D)
-    holes = [translate(Polygon(h), dx + sx, dy + sy) for dx, dy in offs for h in seat['holes']]
+    holes = [translate(Polygon(h), dx + sx, dy + sy) for dx, dy in offs for h in slots]
     fp = [translate(g, dx + sx, dy + sy) for dx, dy in offs for g in uprights(spec)]
     if sp:
         mount = sp['bolts'] + sp['dowels']
@@ -146,8 +178,10 @@ def build(spec, cols, rows, pitch, row_spacing, thickness=10.0, front=20.0, rear
                    "dowel_holes": len(sp['dowels']),
                    "dowel_note": sub['dowels']['pilot_note'] if sp['dowels'] else 'no dowel holes (--no-dowels)',
                    "m10_key_zones_local": sp['keys']}
-    return {"outline": outline, "subplate": sub_rep, "W": W, "D": D, "thickness": thickness, "holes": holes, "mount": mount, "windows": win, "offsets": offs,
+    res = {"outline": outline, "subplate": sub_rep, "W": W, "D": D, "thickness": thickness, "holes": holes, "mount": mount, "windows": win, "offsets": offs,
             "shift": (sx, sy), "weight_kg": area * thickness * STEEL, "stations": len(offs), "seat_outline": sb}
+    res['datum_edges'] = datum_edges(spec, res)
+    return res
 
 
 def write(res, out, name='BASE'):
@@ -158,6 +192,18 @@ def write(res, out, name='BASE'):
     msp.add_lwpolyline(list(res['outline'].exterior.coords)[:-1], close=True, dxfattribs={'layer': 'CUT'})
     for g in res['holes'] + res['mount'] + res['windows']:
         msp.add_lwpolyline(list(g.exterior.coords)[:-1], close=True, dxfattribs={'layer': 'CUT'})
+    etched = []
+    first = (res.get('datum_edges') or [{}])[0]
+    if 'B' in first and 'C' in first:            # station 1 sizes beside the two reference edges
+        from base_datum import etch_marks
+        from nest_dxf import stroke_text
+        solid = Polygon(res['outline'].exterior.coords, [list(g.exterior.coords) for g in res['holes'] + res['mount'] + res['windows']])
+        marks, _ = etch_marks(solid, {'items': {'secondary': first['B'], 'tertiary': first['C']}})
+        doc.layers.add('ETCH', color=3)
+        for m in marks:
+            etched.append(m['text'])
+            for path in stroke_text(m['text'], m['height_mm'], m['at'], m['angle'])[0]:
+                msp.add_lwpolyline(path, close=False, dxfattribs={'layer': 'ETCH'})
     doc.saveas(out / f'{name}.dxf')
     k, pad = 1.2, 60
     P = lambda x, y: f'{pad + x * k:.1f},{pad + (D - y) * k:.1f}'
@@ -177,6 +223,8 @@ def write(res, out, name='BASE'):
            "stations": res['stations'], "tab_slots": len(res['holes']), "corner_slots": 0 if res['subplate'] else len(res['mount']),
            "subplate": res['subplate'],
            "windows": [[round(v, 1) for v in g.bounds] for g in res['windows']], "station_offsets_mm": res['offsets'],
+           "datum_edges": [{k: ({'offset_mm': v['offset_mm'], 'status': v['status'], 'reason': v['reason']} if isinstance(v, dict) else v)
+                            for k, v in row.items()} for row in res.get('datum_edges', [])], "datum_etched": etched,
            "base_origin_shift_mm": res['shift'], "dxf": f'{name}.dxf'}
     (out / f'{name}.json').write_text(json.dumps(rep, indent=1))
     return rep
@@ -201,6 +249,8 @@ def main():
                 mount=a.mount, dowels=not a.no_dowels, shift=tuple(a.shift))
     rep = write(res, a.out, a.name)
     print(f"base {rep['size_mm'][0]} x {rep['size_mm'][1]} x {rep['size_mm'][2]} mm, {rep['weight_kg']} kg, {rep['stations']} stations, {len(rep['windows'])} windows")
+    for row in rep['datum_edges']:
+        print(f"station {row['station']}: " + ', '.join(f"{k} {row[k]['offset_mm']:g} mm ({row[k]['status']})" for k in 'BC' if k in row))
 
 
 if __name__ == '__main__':

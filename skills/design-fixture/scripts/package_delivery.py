@@ -19,12 +19,20 @@ def package_run(spec_path, record_path, delivery, out):
     if len(set(arcnames)) != len(arcnames):
         raise ValueError('Two source files share one name; rename one before packaging')
     order = build_order_text(spec, delivery)
+    from base_datum import sheet
+    from export_step import read_step
+    steps = sorted(delivery.glob('*-fixture-assembly.step'))
+    built = json.loads((delivery / 'JSON/fixture-design.json').read_text()).get('components')
+    final = {**spec, 'plates': built} if spec.get('plates') and built else spec     # the trimmed base that was cut, not the drawn one
+    setting_out = sheet(final, read_step(steps[0]) if steps else None)
     destination = Path(out) / f'{name}.zip'
     with ZipFile(destination, 'w', ZIP_DEFLATED) as archive:
         for path, arcname in files:
             archive.write(path, arcname)
         if order:
             archive.writestr(f'{name}/BUILD-ORDER.txt', order)
+        if setting_out:
+            archive.writestr(f'{name}/SETTING-OUT.html', setting_out)
     with ZipFile(destination) as archive:
         if archive.testzip() or any(archive.read(a) != p.read_bytes() for p, a in files):
             raise ValueError('Package integrity check failed')

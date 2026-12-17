@@ -1,3 +1,45 @@
+# design-fixture v1.20 (2026-12-17, through-ribs as clamp cheeks)
+
+- scripts/brace_merge.py: also stops any two parallel uprights (cheeks and locators included) with under 25 mm between their faces.
+- examples/joined-grid/: new example. Two long ribs replace two braces plus two clamp cheeks; one rib grid, passes every concept check without exceptions.
+- SKILL.md: long ribs double as clamp cheeks; contacts and pins stay on short replaceable ribs; clamp plate stitch-welded outside only.
+- tests/test_joined_grid.py: new.
+
+# design-fixture v1.19 (2026-12-17, trimmed base shape)
+
+- scripts/base_lighten.py: a rectangular base is trimmed to what stands on it (all four sides in, empty corners cut off); straight B and C edges, whole-mm sizes and a square B/C corner are kept. `base_trim: false` turns it off; a base drawn to shape is left alone.
+- scripts/base_stiffness.py: new blocker. Bends the real plate + rib sections under 1000 N (limit 0.10 mm) and lists rib groups that are not joined. `base_lighten.py` uses it to choose trimmed/full size and cutouts/solid. Both examples carry a `base_stiffness_exception` (they are regression parts with separate rib groups).
+- scripts/base_datum.py: `stability` check (loaded centre of gravity and press points inside the base); `base_datum.bolted` for robot bases.
+- scripts/datum_preview.py, package_delivery.py: base sizes come from the trimmed base.
+
+# design-fixture v1.18 (2026-12-17, base plate from the part datums)
+
+- scripts/base_datum.py: new check and setting-out sheet. A parallel to the base at a whole-mm height; straight base edges parallel to B and C, square, whole-mm offsets (to the pin centre for hole datums); nothing past those edges (fixtures stood on edge, up to 15 kg) or below the base. User-quoted `base_datum_waivers` report `exception`.
+- scripts/preview.py: `base_datum` is a concept blocker. scripts/build.py: recorded in verification.json.
+- scripts/datum_preview.py + assets/datum-preview.html: table plane and base edges with sizes at the datum review.
+- scripts/nest_dxf.py: base etched with its A/B/C sizes (build-order etching only). Etched letter B redrawn: it was identical to 8, so "B 70" read as "870".
+- scripts/printed_offset_body.py: hull base gains a straight B and C edge with whole-mm sizes (`base_outline: "hull"` restores the old shape).
+- scripts/base_lighten.py: new. Automatic cutouts in laser-cut bases, and a report of spare base to trim (size, weight before/after on the concept line). `base_half.py` ignores the station's own cutouts and cuts its own.
+- scripts/base_half.py: whole-mm depth, stations nudged to whole-mm datums, B/C etched, sizes per station reported.
+- scripts/package_delivery.py, package_printed.py: setting-out sheet added. The printed package is now five files.
+- tests/test_base_datum.py, tests/test_base_lighten.py: new. tests/test_v116.py: the printed package test now also covers the fifth file.
+
+# design-fixture v1.16 update (2026-12-11, wiper mount bracket WAG-T2050006666)
+
+- scripts/printed_offset_body.py: invalid bend-offset prisms repaired with ShapeFix (`valid_or_fixed`); a failed one-shot fuse falls back to a pairwise merge (`tree_fuse`) (known open: the trim-solid merge still fails on the WAG-T2050006666 bracket; SKILL.md gives the job-script fallback); `printed_build.steel_pins` cut press bores; `printed_build.add_steps` / `cut_steps` fuse or cut job STEP solids (wall posts, rests) inside the builder.
+- scripts/printed_body_check.py: guards (backup rests) blanked from clearance; slit rays that meet another part face first are skipped (`over_part_skipped`); `printed_build.unsupported_waivers` (xy_box + user_quote) for areas the user leaves open; steel pins excluded from the wall scan.
+- scripts/package_printed.py: steel dowels kept in the assembly STEP as `PIN_<id>_<TYPE>`.
+- SKILL.md: printed checking shop layout (ruler-level posts for flanges over the web, 20 mm joined wall posts, tabs off the body, clamp side screen + 0.2 mm-low backup rest, printed pins under pre-welded nuts, hole size from the user), add/cut steps and steel pins in the builder.
+
+# design-fixture v1.16 (2026-12-10, 817266 printed check fixture)
+
+- scripts/printed_offset_body.py: new printed body builder. Block under the exact part outline (vertical columns over every down-facing face) minus everything above each face's 3 mm offset. Flats widen only along sheet edges and concave shared edges (never into a bend that curves away, which cut 0.4-0.7 mm steps); bends extend along their axis before offsetting and are converted to B-spline. Replaces the per-face prism + side-relief recipe that left slits at joggles and ledges at edges (looked broken in Rhino). Pads, B/C posts (6 x 8, from 2 mm above the base bottom), GH-201-B pedestal, printed pins, insert holes; faces merged with UnifySameDomain.
+- scripts/printed_body_check.py: pre-concept gate: one valid solid, station 9-ray gaps, clearance (fail under gap - 0.1), support-free, slit scan (1 mm ray grid + steep walls inside the outline), sliver report.
+- scripts/package_printed.py + workflow.py: printed checking fixtures deliver one flat folder: assembly STEP (part + body + clamp, no REF_ copies), fixture-print STEP, two PNGs. No STL, JSON or subfolders. Laser-rib/block packaging unchanged.
+- SKILL.md: GH-201-B on printed bodies uses push-in brass inserts, Ø7 x 7 deep (replaces tapped Ø4.2). Two B stops on one straight edge allowed with a pin that floats across them; slot pins match the slot (0.1/end along, 0.3/side across) and are declared in pin_locators + pin_bearings + locating_groups; printed pins allowed (trial-fit note); pin top 0.5 below the sheet near a clamp pad; posts on straight edges only; CoG outside the A triangle raised at datum review; closed-pad clearance screen at both reaches (51.9 / 56.9) and note that previews show the open clamp pose.
+- SKILL.md gotchas: pins in locating_groups (corrected), REF_PIN edits need resurvey + datum re-ack, revision bump on every body rebuild, re-authorize after changes past "finalize".
+- tests/test_v116.py: joggle strap body passes; a 0.5 mm slit is caught; flat package is exactly 2 STEP + 2 PNG in one folder.
+
 # design-fixture v1.15 (2026-12-01, robot sub-plate)
 
 - references/hardware/robot-subplate.json + assets/Robot Sub-Plate.STEP: measured sub-plate (1400 x 700 x 20, M6 tapped mount pattern per half, M10 socket-head hold-downs with Ø40 Allen-key zones) and the agreed common dowel layout (round Ø8 H7 at (100, 350), slot at (600, 350) per half).

@@ -42,6 +42,12 @@ SKILL.md shop standards still applies; this file adds the cell facts and the ext
   or change the pitch. The windows between rows double as hand holds. 10 mm thick: set
   `base_thickness_mm: 10` in the station spec (seat origin z = -5) so the tabs are made 9.8 mm long. Aim for
   about 25 kg or less per base.
+- Datum edges: the base edges are the B and C references. `base_half.py` makes the depth a whole mm, nudges the
+  stations (under 1 mm) so station 1's B and C sizes are whole, etches them, and prints the sizes for every station
+  (`datum_edges` in BASE.json). Use a whole-mm pitch so every station is whole. A `fail` there means a key-zone notch
+  has broken up the edge: measure that direction from the dowels and say so. Set `base_datum: {"method": "flat", "bolted": true}`
+  in the station spec: a robot base is checked lying flat, not stood on edge. The station package's SETTING-OUT.html is for
+  the station footprint, so add the BASE.json sizes when the real base is set out.
 - The base check covers footprints only. A cap, pad, clamp or pin that overhangs a bolt is caught by
   `bed_layout.py` (exit 3, naming the solid and the bolt).
 - Not row strips or one base per station: every extra piece is another set of dowels and datums to align.

@@ -8,6 +8,8 @@ Keep three layers separate:
 - **Design specification:** work frame, contacts, supports, clamps, components, access, and release path.
 - **Evidence:** measurements performed on the actual built and exported geometry revision.
 
+The base follows the part's datums so it can be set out on a marking-out table (SKILL.md → Base plate from the part datums).
+
 A design value copied into a check file is not independent verification.
 
 ## Stage contracts

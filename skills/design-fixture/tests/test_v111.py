@@ -126,7 +126,7 @@ class TipAndRobotTools(unittest.TestCase):
             res = base_half.build(built, 2, 1, pitch, 0.0, 10.0)
             rep = base_half.write(res, Path(t) / 'bh')
             self.assertEqual(rep['stations'], 2)
-            self.assertEqual(rep['tab_slots'], 2 * len(seat['holes']))
+            self.assertEqual(rep['tab_slots'], 2 * (len(seat['holes']) - len(seat.get('windows', []))))
             self.assertTrue((Path(t) / 'bh' / 'BASE.dxf').is_file())
             for g in res['mount'] + res['windows']:
                 self.assertTrue(all(g.distance(h) >= 5 - 1e-6 for h in res['holes']))
