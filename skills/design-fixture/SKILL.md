@@ -1,6 +1,6 @@
 ---
 name: "design-fixture"
-description: "v1.20 · Design and revise welding, checking or assembly fixtures from STEP geometry or dimensioned drawings, with an interactive concept preview before an explicitly requested verified delivery package. Supports laser-cut ribs, weld blocks, and printed fixtures."
+description: "v1.21 · Design and revise welding, checking or assembly fixtures from STEP geometry or dimensioned drawings, with an interactive concept preview before an explicitly requested verified delivery package. Supports laser-cut ribs, weld blocks, and printed fixtures."
 ---
 
 # Design Fixture
@@ -50,6 +50,8 @@ Open `hardware/gh-201-b.json` only for a value you need (the scripts read it). D
    - `base_datum`: the base does not follow the part's datums (A not parallel or not a whole-mm height, no straight base edge parallel to B or C, odd offset, edges not square, something past those edges below the base, or a base it could tip on).
    - `base_stiffness` (laser ribs): the base bends too much, usually because rib groups are not joined.
    - `flange_coverage` (checking): a sheet feature — flange, tab, wall, web — with no station, datum, alternative or user-quoted waiver, or a station off the part. An unchecked feature under 5 mm wide is unknown, not a blocker. The datum preview shows unchecked features red.
+
+   - `plate growth` (laser ribs): over 25 % and at least 3 more plates than the leanest version already shown. Do not patch further: redraw the rib frame from scratch so each plate does several jobs, then compare plate count and weight with the last version. If the user asked for what the extra plates do (e.g. another clamp), put their words in `"plate_growth_exception": {"revision": "...", "user_quote": "..."}`; never quote a request that did not need the plates.
 
    After the checks pass:
    - [ ] Fixed every named blocker and reran; never show a concept with a blocker. Tell the user each blocker in plain words with its fix (e.g. "rib R3 stands alone — adding a cross brace"), never the check ID alone.

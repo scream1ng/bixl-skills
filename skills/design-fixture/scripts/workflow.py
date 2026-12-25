@@ -253,6 +253,7 @@ def checkpoint(spec_path, record, resurveyed=False):
     fresh['retired_ids'] = sorted(set(record['retired_ids']) |
         (set(record.get('baseline_ids', record['component_ids'])) - set(snap['component_ids'])))
     fresh['history'] = record['history'] + [{'revision': record['revision'], 'input_digest': record['input_digest'], 'stage': record['stage']}]
+    if 'plates_shown' in record: fresh['plates_shown'] = record['plates_shown']
     if not resurveyed and fresh['datum_digest'] == record.get('datum_digest'):
         for key in ('datum_review', 'datum_preview'):
             if (record.get(key) or {}).get('datum_digest') == fresh['datum_digest']:
@@ -323,9 +324,33 @@ def finalize(spec_path, record, out):
     return {k: v for k, v in result.items() if k not in ('cad', 'plates', 'joints')}
 
 
+def plate_growth(spec, record):
+    """Stop a revision with over 25 % (and 3 or more) extra plates than the leanest one already shown.
+
+    Growth the user asked for passes with their words for this revision and becomes the new reference.
+    """
+    plates = len(spec.get('plates', [])); shown = record.get('plates_shown', [])
+    exc = spec.get('plate_growth_exception') or {}
+    quoted = exc.get('revision') == spec['revision'] and bool(str(exc.get('user_quote') or '').strip())
+    start = max((i for i, r in enumerate(shown) if r['quoted']), default=0)
+    lean = min(shown[start:], key=lambda r: r['plates'], default=None)
+    if lean and not quoted and plates - lean['plates'] >= 3 and plates > 1.25 * lean['plates']:
+        raise ValueError(f"no preview until fixed: {plates} plates, up from {lean['plates']} in {lean['revision']}. "
+                         'Do not patch it further: redraw the rib frame so each plate does several jobs, or, if the user '
+                         'asked for what the extra plates do, quote them in plate_growth_exception {revision, user_quote}')
+    return {'revision': spec['revision'], 'plates': plates, 'quoted': quoted}
+
+
 def run_concept(spec_path, out, record, png=False):
     if not datum_reviewed(record):
         raise ValueError('Review the datum scheme first: workflow.py datum, then datum-ok --note')
+    growth = None
+    if record['construction'] == 'laser_rib':
+        try:
+            growth = plate_growth(json.loads(Path(spec_path).read_text()), record)
+        except ValueError:
+            (Path(out) / 'preview.html').unlink(missing_ok=True)   # never leave an older concept to be shown instead
+            raise
     from preview import generate
     result = generate(spec_path, out, record['fixture_kind'], record['construction'], render=png)
     Path(out).mkdir(parents=True, exist_ok=True)
@@ -333,6 +358,8 @@ def run_concept(spec_path, out, record, png=False):
     if result['blocking']:
         raise ValueError('no preview until fixed: ' + json.dumps(result['blocking'], separators=(',', ':')))
     record['stage'] = 'preview'; record['preview'] = result
+    if growth:
+        result['plates'] = growth['plates']; record['plates_shown'] = record.get('plates_shown', []) + [growth]
     return result
 
 
@@ -342,6 +369,7 @@ def concept_line(result):
     base = result.get('base') or {}
     if base.get('windows') is not None and base.get('size_mm'):
         checks += f" base={base['size_mm'][0]:g}x{base['size_mm'][1]:g}mm {base['base_kg_before']}->{base['base_kg']}kg cutouts={base['windows']} trim={json.dumps(base['trim'])} spare_mm={json.dumps(base['spare_mm'], separators=(',', ':'))}"
+        if 'plates' in result: checks += f" plates={result['plates']}"
         stiff = result.get('stiffness') or {}
         if stiff.get('directions'):
             checks += f" bend_mm={max(r['deflection_mm'] for r in stiff['directions'])} rib_groups={len(stiff['rib_groups'])}"

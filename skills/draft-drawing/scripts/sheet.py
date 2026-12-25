@@ -303,7 +303,7 @@ def plan(item, size, shape):
             uv = project(view, h['part_mm']); label, r = opening_label(kind, h)
             reach = max(h.get('diameter_mm', 0), h.get('width_mm', 0), h.get('length_mm', 0)) / 2 + 0.05
             half = np.zeros(2)
-            if kind == 'rectangles':  # half size along each view axis; the long side follows long_dir
+            if kind == 'rectangles' and h['long_dir'] != 'oblique':  # half size along each view axis; the long side follows long_dir. Turned ones are measured to the centre
                 half = np.array([(h['length_mm'] if i == 'XYZ'.index(h['long_dir'][-1]) else h['width_mm']) / 2 for i in EXT[view]])
             groups.setdefault((view, h['feature']), []).append((uv, reach, half)); calls[view].setdefault(label, []).append((uv, r))
     outline = {v: clip(hlr(shape, v)['visible'], 0, np.array(e)) for v, e in ext.items()}

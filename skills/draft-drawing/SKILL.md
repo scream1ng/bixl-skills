@@ -1,6 +1,6 @@
 ---
 name: draft-drawing
-description: v1.3 · Turn a STEP file (sheet-metal part or weldment) into a draft drawing — overall size, flanges, bends, hole/slot positions and total steel weight — with an interactive HTML review before an explicitly requested A3 PDF. Use when a user drops a STEP file and wants a drawing, dimensions, a supplier sketch or the part weight.
+description: v1.4 · Turn a STEP file (sheet-metal part or weldment) into a draft drawing — overall size, flanges, bends, hole/slot positions and total steel weight — with an interactive HTML review before an explicitly requested A3 PDF. Use when a user drops a STEP file and wants a drawing, dimensions, a supplier sketch or the part weight.
 ---
 
 # Draft Drawing
@@ -38,7 +38,7 @@ Defaults: third-angle projection, A3 landscape, mm. The sheet is a quick sketch 
 
 - Basic dims only: overall, flange lengths, hole/slot size, hole-to-hole. Nothing a fabricator would not measure.
 - Every annotation sits off the part (holes and slots count as part); extension lines start at the part edge; size callouts are grouped (`4-□8.7×8.7`) with a leader into clear space.
-- Hole chains run per flange and tie to the nearer real edge of the outline; square/rectangular holes are dimensioned to their edges (vernier), round holes to centres.
+- Hole chains run per flange and tie to the nearer real edge of the outline; square/rectangular holes are dimensioned to their edges (vernier), round holes and rectangular holes turned at an angle to centres (the angle itself is not dimensioned: say so).
 - A flange on the right of a view gets its dims on the right (same for left/top/bottom).
 - Heights on the front view are measured off the primary flange (largest, datum), outside to outside (e.g. underside of the primary to top of a raised flange), not from the bottom of the part.
 - Tabs and upstanding flanges are measured to the outside of the material at their bend (the virtual sharp), plus their length and position along the part. Each tab gets its own dims, even when sizes repeat (no `2×`).

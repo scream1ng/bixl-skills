@@ -175,6 +175,12 @@ def rebuild_flat(face):
     if g.area(f)<0: f=g.TopoDS.Face_s(f.Reversed())
     return f
 
+def same_corners(a,b,n):
+    """Opposite skins of one flange: every corner of a lies straight across from a corner of b."""
+    flat=lambda f:[q-n*np.dot(q,n) for q in map(V,g.pts(f))]
+    p,q=flat(a),flat(b)
+    return len(p)==len(q)>=3 and all(min(np.linalg.norm(x-y) for y in q)<.02 for x in p) and all(min(np.linalg.norm(x-y) for x in p)<.02 for y in q)
+
 def unfold(formed):
     fs=g.faces(formed)
     planar={i:f for i,f in enumerate(fs) if g.plane_of(f) is not None}
@@ -183,9 +189,10 @@ def unfold(formed):
         n=V(g.outward(fs[i]));c=V(g.centroid(fs[i]));out=[]
         for j,f in planar.items():
             if i==j or np.dot(n,V(g.outward(f)))>-.9999:continue
-            if abs(g.area(f)-g.area(fs[i]))>max(.05,.002*g.area(fs[i])):continue
             delta=V(g.centroid(f))-c;dist=abs(np.dot(delta,n))
-            if np.linalg.norm(delta-n*np.dot(delta,n))>.05:continue
+            # Imported trims can misreport one skin's area or centroid; matching corners still prove the pair.
+            if ((abs(g.area(f)-g.area(fs[i]))>max(.05,.002*g.area(fs[i])) or np.linalg.norm(delta-n*np.dot(delta,n))>.05)
+                    and not same_corners(fs[i],f,n)):continue
             if thickness is None and not .3<=dist<=20:continue
             if thickness is not None and abs(dist-thickness)>.02:continue
             out.append((dist,j))
@@ -265,6 +272,9 @@ def unfold(formed):
     # integrated surface areas disagree by tenths of mm2 on otherwise coincident geometry.
     if abs(boundary_area(blank)-sum(boundary_area(f) for f in flatfaces.values()))>.05:raise ValueError('Unfolded faces overlap or leave gaps.')
     blank=clean_blank(blank)
+    volume=g.volume(formed);flat=boundary_area(blank)*t
+    if abs(flat-volume)>.01*volume:
+        raise ValueError(f'Part of the bracket is missing from the flat pattern: the flat holds {flat:.0f} mm3 of steel, the part {volume:.0f} mm3. Supply a flat pattern, or a STEP whose flanges have matching inside and outside faces.')
     carriers=[dict(flat=flatfaces[i],to_formed=transforms[i].Inverted(),original=fs[i]) for i in maps]
     bends.sort(key=lambda v:v['p'][1],reverse=True)
     return blank,bends,t,carriers

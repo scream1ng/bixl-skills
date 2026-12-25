@@ -1,3 +1,9 @@
+# design-backbar v1.8 (2026-12-25)
+
+- scripts/backbar.py: an edge a rounding error under 10 mm counts as 10 mm, so it gauges direct instead of getting a plate.
+- scripts/unfold.py: flange skins also pair by matching corners when imported areas disagree; the run stops if the flat holds over 1 % less or more steel than the part (a flange was dropped silently before).
+- tests/test_revision18.py: new.
+
 # design-backbar changes
 
 ## v1.7 (2026-10-22)

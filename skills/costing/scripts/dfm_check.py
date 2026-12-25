@@ -247,8 +247,14 @@ def check_solid(solid, name, margin):
     return out
 
 
+SMALL_FRAC = 0.02      # under 2 % of the largest body: nuts, studs, weld beads
+
+
 def check_file(path, margin=1.5):
     bodies = read_bodies(str(path))
+    vols = [props(s, 'vol') for s, _ in bodies]; limit = SMALL_FRAC * max(vols, default=0)
+    small = [{'body': n, 'volume_mm3': round(v)} for (_, n), v in zip(bodies, vols) if v < limit]
+    bodies = [b for b, v in zip(bodies, vols) if v >= limit]
     res = [check_solid(s, n, margin) for s, n in bodies]
     plates = [r for r in res if r.get('flat_plate')]
     notes = []
@@ -257,7 +263,7 @@ def check_file(path, margin=1.5):
     n_issues = sum(len(r['issues']) for r in res)
     return {'file': Path(path).name, 'bodies': len(res), 'bends': sum(r['bends'] for r in res),
             'bend_ends': sum(r['bend_ends'] for r in res), 'issues': n_issues + len(notes), 'file_notes': notes,
-            'by_body': res}
+            'by_body': res, 'small_bodies_not_reviewed': small}
 
 
 if __name__ == '__main__':

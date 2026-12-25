@@ -9,6 +9,8 @@ from completion import seal_delivery, digest
 from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 from unfold import unfold,straight_endpoints
 
+MIN_CONTACT=10-.001  # 10 mm shop limit; imported edges can measure a rounding error under it
+
 def gauge_check(o):
     """Require an actual straight contact edge, not only two isolated extreme points."""
     contact=0.;near=[]
@@ -21,7 +23,7 @@ def gauge_check(o):
         if min(a[1],z[1])>=o['tip']-2:
             near.append(dict(length_mm=round(length,3),angle_deg=round(math.degrees(math.atan2(dy,dx)),5)))
         if dy<.001 and abs(o['tip']-max(a[1],z[1]))<.001:contact=max(contact,length)
-    return dict(direct=contact>=10,contact_mm=round(contact,3),short_contact_candidate=0<contact<10,near_edges=near)
+    return dict(direct=contact>=MIN_CONTACT,contact_mm=round(contact,3),short_contact_candidate=0<contact<MIN_CONTACT,near_edges=near)
 
 GAUGE_EDGE={};FORMED_OK={}
 
@@ -143,7 +145,7 @@ def apply_trim(blank,part,bends,carriers,index,sides):
         try:a,z=straight_endpoints(e)
         except ValueError:continue
         length=math.dist(a,z)
-        if length>=10 and min(a[1],z[1])>=o['tip']-2 and abs(a[1]-z[1])<=2:
+        if length>=MIN_CONTACT and min(a[1],z[1])>=o['tip']-2 and abs(a[1]-z[1])<=2:
             candidates.append((length,min(a[1],z[1])))
     if not candidates:raise ValueError('Requested trim has no straight end edge within 2 mm of the tip. A larger or different trim needs explicit geometry instructions.')
     height=max(candidates)[1];depth=o['tip']-height

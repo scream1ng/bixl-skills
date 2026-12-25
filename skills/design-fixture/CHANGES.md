@@ -1,3 +1,8 @@
+# design-fixture v1.21 (2026-12-25)
+
+- scripts/workflow.py: `plate growth` check. A concept with over 25 % and at least 3 more plates than the leanest version shown is stopped, unless the user's words are quoted in `plate_growth_exception`.
+- tests/test_plate_growth.py: new.
+
 # design-fixture v1.20 (2026-12-17, through-ribs as clamp cheeks)
 
 - scripts/brace_merge.py: also stops any two parallel uprights (cheeks and locators included) with under 25 mm between their faces.
