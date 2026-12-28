@@ -420,7 +420,7 @@ def main():
     p.add_argument('--resurveyed', action='store_true')
     p.add_argument('--build'); p.add_argument('--verify')
     p.add_argument('--png', action='store_true', help='also render review PNGs at concept')
-    a = p.parse_args()
+    a = p.parse_intermixed_args()   # options may come before the files (older Python 3.12 refuses that)
     if a.action == 'route':
         result = route(a.kind, a.construction, a.concept_exception)
     elif a.action == 'init':

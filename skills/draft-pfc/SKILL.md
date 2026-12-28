@@ -1,6 +1,6 @@
 ---
 name: draft-pfc
-description: v1.2 · Draft and revise process flow charts (PFCs) from D365 BOM spreadsheets, draft calc parts tables or legible BOM screenshots using the IXL form. Preserve component branches, materials, hardware and operation sequence; include supplied isometric views; deliver a complete HTML review with pinned comments before approved editable Excel export. Use for BOM-to-PFC, manufacturing flow charts and PFC revisions. Not for costing, CAD design or inspection check lists.
+description: v1.3 · Draft and revise process flow charts (PFCs) from D365 BOM spreadsheets, draft calc parts tables or legible BOM screenshots using the IXL form. Preserve component branches, materials, hardware and operation sequence; include supplied isometric views; deliver a complete HTML review with pinned comments before approved editable Excel export. Use for BOM-to-PFC, manufacturing flow charts and PFC revisions. Not for costing, CAD design or inspection check lists.
 ---
 
 # Draft PFC

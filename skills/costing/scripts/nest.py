@@ -172,9 +172,9 @@ def html(results, parts, a, fn, title, price):
     key = "".join(f'<span><i class="sw" style="background:{COLOURS[i % 4]}"></i>{k}</span>' for i, k in enumerate(names))
     secs = []
     for name, (placed, summ) in results.items():
-        cnt = " + ".join(f"{n} {k}" for k, n in summ["counts"].items())
+        cnt = " + ".join(f"{n} {k}" for k, n in summ["counts"].items()) or "Does not fit this sheet"
         cost = ""
-        if price and name != "kit":
+        if price and name != "kit" and summ["counts"]:
             cost = f"<div><dt>Sheet cost / part</dt><dd>${price / sum(summ['counts'].values()):.2f}</dd></div>"
         secs.append(f'<section><header><h2>{"Mixed kit" if name == "kit" else name}</h2><dl>'
                     f"<div><dt>Per sheet</dt><dd>{cnt}</dd></div>"

@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import measure
@@ -65,7 +66,7 @@ def cmd_finalize(out, request):
     if digest(state['step']) != state['step_sha256']: raise SystemExit('STEP file changed since the preview; run preview again')
     if digest(out / 'drawing.json') != state['drawing_sha256']: raise SystemExit('drawing.json changed since the preview; run preview again')
     result, s, pages = render(state['step'], out)
-    pdf = out / f"{s['title'] or 'drawing'}.pdf"
+    pdf = out / f"{re.sub(r'[/:*?"<>|\\]+', '-', s['title']).strip() or 'drawing'}.pdf"
     try:
         sheet.to_pdf(pages, pdf, {'Title': s['title'], 'Subject': f"Draft from STEP sha256 {state['step_sha256']}", 'Creator': 'draft-drawing'})
     finally:

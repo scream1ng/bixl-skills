@@ -195,5 +195,18 @@ class Workflow(unittest.TestCase):
             joined=' '.join(t or '' for t in labels)
             for placeholder in ('PART-NO','SIDE-PART','MAT-CODE','HW-CODE','CARTON-CODE'):self.assertNotIn(placeholder,joined)
 
+class OperationNames(unittest.TestCase):
+    def test_fatigue_test_is_not_welding(self):
+        for name in ('Fatigue test','Investigate defect'):self.assertEqual(pfc.family({'operation':name})[0],'other')
+        for name in ('MIG','TIG weld','ROBMIG01'):self.assertEqual(pfc.family({'resource':name})[0],'weld')
+
+class FileNames(unittest.TestCase):
+    def test_part_number_with_a_slash_exports(self):
+        with tempfile.TemporaryDirectory() as d:
+            rows=[list(r) for r in ROWS];rows[1][2]='FIN/01'
+            bom=Path(d)/'bom.xlsx';fixture(bom,rows);path=pfc.build(bom,Path(d)/'job')
+            pfc.preview(path);pfc.approve(path,'ok');out=pfc.export(path)
+            self.assertEqual(out.name,'FIN-01-PFC-r1.xlsx');self.assertTrue(out.is_file())
+
 
 if __name__=='__main__':unittest.main()

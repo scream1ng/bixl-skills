@@ -209,6 +209,53 @@ class WorkflowTest(unittest.TestCase):
             f = self.run_wf('finalize', out, '--request', 'make the pdf')
             self.assertNotEqual(f.returncode, 0); self.assertIn('changed since the preview', f.stderr)
 
+class SamePart(unittest.TestCase):
+    def step(self, path, *solids):
+        from OCP.BRep import BRep_Builder
+        from OCP.TopoDS import TopoDS_Compound
+        c = TopoDS_Compound(); b = BRep_Builder(); b.MakeCompound(c)
+        for s in solids: b.Add(c, s)
+        w = STEPControl_Writer(); w.Transfer(c, STEPControl_AsIs); w.Write(str(path))
+
+    def bracket(self, hole=(20, 40), mirror=False, turn=0, shift=0):
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+        from OCP.gp import gp_Ax1, gp_Trsf
+        s = BRepAlgoAPI_Fuse(BRepPrimAPI_MakeBox(gp_Pnt(0, 0, 0), 100, 60, 3).Shape(), BRepPrimAPI_MakeBox(gp_Pnt(0, 0, 0), 100, 3, 40).Shape()).Shape()
+        s = BRepAlgoAPI_Cut(s, BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(hole[0], hole[1], -1), gp_Dir(0, 0, 1)), 5, 5).Shape()).Shape()
+        moves = [gp_Trsf(), gp_Trsf(), gp_Trsf()]
+        if mirror: moves[0].SetMirror(gp_Ax2(gp_Pnt(50, 0, 0), gp_Dir(1, 0, 0)))
+        moves[1].SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), math.radians(turn)); moves[2].SetTranslation(gp_Vec(shift, 0, 0))
+        for m in moves: s = BRepBuilderAPI_Transform(s, m, True).Shape()
+        return s
+
+    def quantities(self, *solids):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'a.step'; self.step(p, *solids); return self.read(p)
+
+    def test_left_and_right_hand_are_two_items(self):
+        self.assertEqual(self.quantities(self.bracket(), self.bracket(mirror=True, shift=200)), [1, 1])
+
+    def test_hole_in_another_place_is_another_item(self):
+        self.assertEqual(self.quantities(self.bracket(), self.bracket(hole=(50, 30), shift=200)), [1, 1])
+
+    def test_turned_copy_is_the_same_item(self):
+        self.assertEqual(self.quantities(self.bracket(), self.bracket(turn=90, shift=300), self.bracket(turn=180, shift=600)), [3])
+
+    def read(self, path):
+        import measure
+        return sorted(r['qty'] for r in measure.measure(path)['items'])
+
+class FileNames(unittest.TestCase):
+    def test_title_with_a_slash_makes_a_pdf(self):
+        import workflow
+        with tempfile.TemporaryDirectory() as d:
+            step = Path(d) / 'a.step'; l_bracket(step); out = Path(d) / 'out'
+            workflow.cmd_preview(step, out)
+            s = json.loads((out / 'drawing.json').read_text()); s['title'] = 'WAG-12L / rev 2'
+            (out / 'drawing.json').write_text(json.dumps(s)); workflow.cmd_preview(step, out)
+            workflow.cmd_finalize(out, 'pdf please')
+            self.assertEqual([p.name for p in out.glob('*.pdf')], ['WAG-12L - rev 2.pdf'])
+
 
 if __name__ == '__main__':
     unittest.main()

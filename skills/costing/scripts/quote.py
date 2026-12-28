@@ -68,7 +68,9 @@ def build(spec, q, overrides=None):
             n = number(p['per_sheet'], 'per_sheet', positive=True, integer=True)
             units[cid] = q * cum[cid]
             consumed += units[cid] / n
-        sheets = math.ceil(consumed - 1e-9)
+        if math.isclose(consumed, round(consumed), abs_tol=1e-9):    # 1/3 + 2/3 can add up to 1.0000000000000002
+            consumed = float(round(consumed))
+        sheets = math.ceil(consumed)
         hf = sheets / consumed                      # whole sheets handled / sheet equivalents used
         shares = {cid: (units[cid] / parts[cid]['per_sheet']) / consumed for cid in parts}
         fix = 1 - sum(shares.values()); k = max(shares, key=shares.get); shares[k] += fix

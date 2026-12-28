@@ -1,6 +1,6 @@
 ---
 name: "design-fixture"
-description: "v1.21 · Design and revise welding, checking or assembly fixtures from STEP geometry or dimensioned drawings, with an interactive concept preview before an explicitly requested verified delivery package. Supports laser-cut ribs, weld blocks, and printed fixtures."
+description: "v1.22 · Design and revise welding, checking or assembly fixtures from STEP geometry or dimensioned drawings, with an interactive concept preview before an explicitly requested verified delivery package. Supports laser-cut ribs, weld blocks, and printed fixtures."
 ---
 
 # Design Fixture

@@ -67,6 +67,40 @@ def signature(volume, size, faces):
     return (round(volume, 0), tuple(sorted(round(s * 2) / 2 for s in size)), faces)
 
 
+def face_points(solid):
+    """Area and centre (from the centre of mass) of every face, for same_part."""
+    c = np.array(props(solid).CentreOfMass().Coord()); rows = []
+    for _, f in faces_of(solid):
+        g = props(f, 'area'); rows.append([g.Mass(), *(np.array(g.CentreOfMass().Coord()) - c)])
+    return np.array(rows, float).reshape(-1, 4)
+
+
+def same_part(a, b, tol=0.05):
+    """True when one turn (no mirroring) lays every face of a on a face of b. A left and a right hand
+    part, or two plates with a hole in another place, share volume, area and box size but are not the same."""
+    if len(a) != len(b): return False
+    pa, pb = a[:, 1:], b[:, 1:]
+    fits = np.abs(a[:, :1] - b[:, 0]) <= 0.05 + 1e-3 * a[:, :1]      # which faces could be each other
+    if not (fits.any(0).all() and fits.any(1).all()): return False
+    ra, rb = np.linalg.norm(pa, axis=1), np.linalg.norm(pb, axis=1)
+    i = int(ra.argmax()); cross = np.linalg.norm(np.cross(pa, pa[i]), axis=1); j = int(cross.argmax())
+    def lands(q):
+        near = fits & (np.linalg.norm(q[:, None] - pb[None], axis=2) <= tol)
+        return bool(near.any(0).all() and near.any(1).all())
+    if cross[j] <= tol * max(ra[i], 1):                               # all face centres on one line
+        line = lambda s: np.outer(pa @ (pa[i] / max(ra[i], 1e-9)) * s, pb[k] / max(rb[k], 1e-9))
+        k = int(rb.argmax()); return lands(line(1)) or lands(line(-1))
+    def frame(u, v):
+        x = u / np.linalg.norm(u); z = np.cross(u, v); z /= np.linalg.norm(z)
+        return np.column_stack([x, np.cross(z, x), z])
+    fa = frame(pa[i], pa[j])
+    for p in np.flatnonzero(fits[i] & (np.abs(rb - ra[i]) <= tol)):
+        for q in np.flatnonzero(fits[j] & (np.abs(rb - ra[j]) <= tol)):
+            if abs(pb[p] @ pb[q] - pa[i] @ pa[j]) > 2 * tol * (ra[i] + ra[j]) or np.linalg.norm(np.cross(pb[p], pb[q])) < 1e-6: continue
+            if lands(pa @ fa @ frame(pb[p], pb[q]).T): return True
+    return False
+
+
 # ---------- part frame ----------
 
 def part_frame(feats):
@@ -300,13 +334,15 @@ def measure(step, density=STEEL_KG_M3):
         if v <= 0: raise ValueError(f'Non-positive solid volume in {name}: inverted or open body')
         bb = bbox(s); nfaces = sum(1 for _ in faces_of(s))
         sig = signature(v, bb['size'], nfaces)
-        if sig in groups: groups[sig]['qty'] += 1; groups[sig]['_shapes'].append(s); continue
+        points = face_points(s)
+        twin = next((r for r in groups.setdefault(sig, []) if same_part(r['_points'], points)), None)
+        if twin: twin['qty'] += 1; twin['_shapes'].append(s); continue
         role, feats, t = classify(s, v)
         row = {'name': name, 'role': role, 'qty': 1, 'volume_mm3': round(v, 1), 'mass_each_kg': round(v * density * 1e-9, 4),
                'model_box_mm': [round(a, 2) for a in bb['size']], 'model_min_mm': [round(a, 3) for a in bb['min']],
-               '_shapes': [s]}
+               '_shapes': [s], '_points': points}
         if role == 'sheet': row.update(measure_sheet(s, feats, t, name))
-        groups[sig] = row; rows.append(row)
+        groups[sig].append(row); rows.append(row)
     rows.sort(key=lambda r: (r['role'] != 'sheet', -r['volume_mm3']))
     for k, r in enumerate(rows, 1):
         r['item'] = k; r['mass_total_kg'] = round(r['mass_each_kg'] * r['qty'], 4)

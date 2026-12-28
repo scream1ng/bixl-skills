@@ -1,6 +1,6 @@
 ---
 name: draft-sop
-description: v1.0 · Draft Backwell IXL standard operating procedures (SOPs) from shop-floor photos. Dresses each photo (crop, straighten, light), adds red arrows, circles and numbered callouts, keeps text to one short line per step, and shows an HTML review with pinned comments before filling the company IXL Word template. Use for SOPs, work instructions and step-by-step photo procedures. Not for inspection check lists (use draft-icl) or process flow charts (use draft-pfc).
+description: v1.1 · Draft Backwell IXL standard operating procedures (SOPs) from shop-floor photos. Dresses each photo (crop, straighten, light), adds red arrows, circles and numbered callouts, keeps text to one short line per step, and shows an HTML review with pinned comments before filling the company IXL Word template. Use for SOPs, work instructions and step-by-step photo procedures. Not for inspection check lists (use draft-icl) or process flow charts (use draft-pfc).
 ---
 
 # Draft SOP

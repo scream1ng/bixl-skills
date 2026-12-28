@@ -405,12 +405,50 @@ def suffixed(path, tag):
 
 
 def fingerprint(solid):
-    """Identical bodies share volume, area and sorted box size."""
+    """Identical bodies share volume, area and sorted box size; same_part then confirms them."""
     box = Bnd_Box()
     BRepBndLib.Add_s(solid, box)
     x0, y0, z0, x1, y1, z1 = box.Get()
     dims = sorted(round((v1 - v0) * 2) / 2 for v0, v1 in ((x0, x1), (y0, y1), (z0, z1)))
     return (round(props(solid, "vol")), round(props(solid, "area")), *dims)
+
+
+def face_points(solid):
+    """Area and centre (from the centre of mass) of every face, for same_part."""
+    def centre(shape, fill):
+        g = GProp_GProps(); fill(shape, g); p = g.CentreOfMass()
+        return g.Mass(), np.array([p.X(), p.Y(), p.Z()])
+    c = centre(solid, BRepGProp.VolumeProperties_s)[1]; rows = []
+    faces = TopExp_Explorer(solid, TopAbs_FACE)
+    while faces.More():
+        area, p = centre(faces.Current(), BRepGProp.SurfaceProperties_s); rows.append([area, *(p - c)]); faces.Next()
+    return np.array(rows, float).reshape(-1, 4)
+
+
+def same_part(a, b, tol=0.05):
+    """True when one turn (no mirroring) lays every face of a on a face of b. A left and a right hand
+    part, or two plates with a hole in another place, share volume, area and box size but are not the same."""
+    if len(a) != len(b): return False
+    pa, pb = a[:, 1:], b[:, 1:]
+    fits = np.abs(a[:, :1] - b[:, 0]) <= 0.05 + 1e-3 * a[:, :1]      # which faces could be each other
+    if not (fits.any(0).all() and fits.any(1).all()): return False
+    ra, rb = np.linalg.norm(pa, axis=1), np.linalg.norm(pb, axis=1)
+    i = int(ra.argmax()); cross = np.linalg.norm(np.cross(pa, pa[i]), axis=1); j = int(cross.argmax())
+    def lands(q):
+        near = fits & (np.linalg.norm(q[:, None] - pb[None], axis=2) <= tol)
+        return bool(near.any(0).all() and near.any(1).all())
+    if cross[j] <= tol * max(ra[i], 1):                               # all face centres on one line
+        line = lambda s: np.outer(pa @ (pa[i] / max(ra[i], 1e-9)) * s, pb[k] / max(rb[k], 1e-9))
+        k = int(rb.argmax()); return lands(line(1)) or lands(line(-1))
+    def frame(u, v):
+        x = u / np.linalg.norm(u); z = np.cross(u, v); z /= np.linalg.norm(z)
+        return np.column_stack([x, np.cross(z, x), z])
+    fa = frame(pa[i], pa[j])
+    for p in np.flatnonzero(fits[i] & (np.abs(rb - ra[i]) <= tol)):
+        for q in np.flatnonzero(fits[j] & (np.abs(rb - ra[j]) <= tol)):
+            if abs(pb[p] @ pb[q] - pa[i] @ pa[j]) > 2 * tol * (ra[i] + ra[j]) or np.linalg.norm(np.cross(pb[p], pb[q])) < 1e-6: continue
+            if lands(pa @ fa @ frame(pb[p], pb[q]).T): return True
+    return False
 
 
 def is_sheet(g):
@@ -440,11 +478,15 @@ def main():
             write_png(args.png, unf)
         return
 
-    groups = {}
+    alike = {}
     for solid, name in bodies:
-        groups.setdefault(fingerprint(solid), []).append((solid, name))
+        points = face_points(solid)
+        found = alike.setdefault(fingerprint(solid), [])
+        match = next((m for m in found if same_part(m[0], points)), None)
+        match[1].append((solid, name)) if match else found.append((points, [(solid, name)]))
+    groups = [members for found in alike.values() for _, members in found]
     rows, total_vol = [], 0.0
-    for n, members in enumerate(sorted(groups.values(), key=lambda m: -props(m[0][0], "vol")), 1):
+    for n, members in enumerate(sorted(groups, key=lambda m: -props(m[0][0], "vol")), 1):
         tag = f"B{n}"
         names = sorted({nm for _, nm in members})
         row = {"body": tag, "qty": len(members), "product_names": names}

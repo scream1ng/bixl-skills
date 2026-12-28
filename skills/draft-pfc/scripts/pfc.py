@@ -13,6 +13,7 @@ NS = {'s': S}
 def sha(path): return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def save(path, obj): Path(path).write_text(json.dumps(obj, indent=2, ensure_ascii=False)+'\n')
 def read(path): return json.loads(Path(path).read_text())
+def file_name(s): return re.sub(r'[\\/:*?"<>|]+','-',str(s)).strip() or 'part'
 def q(s): return html.escape(str(s), quote=True)
 
 def spreadsheet(path):
@@ -58,6 +59,7 @@ def number(v):
 
 def family(row):
     v=' '.join(str(row.get(k,'') or '') for k in ('resource','description','operation')).lower()
+    v=re.sub(r'fatigue|investigat\w*|mitigat\w*|migrat\w*',' ',v)  # these words hide 'tig' and 'mig'
     if 'laser' in v: return 'laser','Laser Cut Blank'
     if 'pressbrake' in v or 'press brake' in v: return 'bend','Bend'
     if 'weld' in v or 'mig' in v or 'tig' in v: return 'weld','Weld'
@@ -499,7 +501,7 @@ def export(path):
         w,h=iw*factor,ih*factor;p['x']+=(p['w']-w)/2;p['y']+=(p['h']-h)/2;p['w'],p['h']=w,h
     save(path.parent/'scene.json',scene)
     from drawing import finish
-    out=path.parent/f'{spec["number"]}-PFC-r{spec["revision"]}.xlsx'
+    out=path.parent/f'{file_name(spec["number"])}-PFC-r{spec["revision"]}.xlsx'
     finish(ROOT/'assets/reference-pfc.xlsx',out,spec,scene,ROOT)
     return out
 

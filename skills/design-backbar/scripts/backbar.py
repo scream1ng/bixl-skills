@@ -231,7 +231,7 @@ def main():
     mapping=bend_permutation(a.bend_map,len(bends),'--bend-map') if a.bend_map else list(range(1,len(bends)+1))
     bends=[bends[i-1] for i in mapping]
     source_strict=g.BRepCheck_Analyzer(part,True,False,True).IsValid()
-    if any(i<0 or i>=len(bends) for i in [*sides,*at,*[j-1 for j in a.trim_for],*[j-1 for j in a.direct_trial]]):raise ValueError('An option names a bend that is not present.')
+    if any(i<0 or i>=len(bends) for i in [*sides,*at,*[j-1 for j in a.trim_for],*[j-1 for j in a.direct_trial],*GAUGE_EDGE,*FORMED_OK,*[j-1 for v in FORMED_OK.values() for j in v]]):raise ValueError('An option names a bend that is not present.')
     original_blank=blank
     trims=[];trim_refs=[]
     for i in a.trim_for:
@@ -242,8 +242,8 @@ def main():
     operations=operation_sequence(a.sequence,ends)
     group_checks=validate_common_groups(operations,bends,a.common_line_tol)
     master_of={member:group[0] for group in operations for member in group}
-    if any(master_of[i+1]!=i+1 for i in [*at,*sides]) or any(master_of[i]!=i for i in a.direct_trial):
-        raise ValueError('Set --side, --at and --direct-trial on the first bend (gauge master) of a common operation.')
+    if any(master_of[i+1]!=i+1 for i in [*at,*sides,*GAUGE_EDGE,*FORMED_OK]) or any(master_of[i]!=i for i in a.direct_trial):
+        raise ValueError('Set --side, --at, --gauge-edge, --formed-ok and --direct-trial on the first bend (gauge master) of a common operation.')
     order=[member for group in operations for member in group]
     master_ends=[dict(ends[group[0]-1],bend_id=group[0]) for group in operations]
     outdir=Path(a.out);outdir.mkdir(parents=True,exist_ok=True)

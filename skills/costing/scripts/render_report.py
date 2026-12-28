@@ -64,7 +64,11 @@ def nest_thumb(svg_path, json_path, cid):
     svg = re.sub(r'<text[^>]*>[^<]*</text>', '', svg)          # thumbnail: no axis numbers or labels
     svg = svg.replace('<svg ', f'<svg role="img" aria-label="Sheet nest for {esc(cid)}" ', 1)
     lay = json.loads(Path(json_path).read_text())['layouts']
+    if cid not in lay and len(lay) != 1:
+        raise ValueError(f'{json_path} has no nest named {cid}; it has {", ".join(lay)}. Name the part as in the quote.')
     lay = lay.get(cid) or next(iter(lay.values()))
+    if not lay['counts']:
+        raise ValueError(f'{cid} does not fit the nested sheet; choose a larger sheet')
     n = sum(lay['counts'].values())
     return {'svg': svg, 'per_sheet': n, 'utilisation': lay['utilisation']}
 
@@ -223,6 +227,11 @@ def render(qres, meta, out):
             imgs[cid] = data_uri(p['image'])
         if p.get('nest_svg') and p.get('nest_json'):
             nests[cid] = nest_thumb(p['nest_svg'], p['nest_json'], cid)
+    drawn = {}
+    for cid, nest in nests.items():                             # an id reused for another shape would show the wrong part
+        for uid, d in re.findall(r'<path id="([^"]+)" d="([^"]+)"', nest['svg']):
+            if drawn.setdefault(uid, d) != d:
+                raise ValueError(f'Duplicate element ids in the nest drawings; {cid} would show the wrong part')
     blob = {'meta': {k: meta.get(k) for k in ('title', 'customer', 'date', 'revision', 'material', 'unit_label', 'unit_plural', 'header', 'review',
                                               'notes', 'warning', 'currency')},
             'parts': {cid: {k: p.get(k) for k in ('desc', 'spec')} for cid, p in meta.get('parts', {}).items()},

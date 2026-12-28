@@ -81,4 +81,12 @@ class Workflow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Conflicting gauge dependencies'):
             gauge_order([dict(between=[2]),dict(between=[1])])
 
+class BendNumbers(unittest.TestCase):
+    def test_option_for_a_missing_bend_is_refused(self):
+        root=Path(tempfile.mkdtemp());bent(root/'a.step')
+        for option in (['--gauge-edge','9=50'],['--formed-ok','9=1'],['--formed-ok','1=9']):
+            r=subprocess.run([sys.executable,str(SCRIPT),str(root/'a.step'),str(root/'out'),*option],capture_output=True,text=True)
+            self.assertNotEqual(r.returncode,0,option);self.assertIn('not present',r.stderr)
+
+
 if __name__=='__main__':unittest.main()

@@ -512,6 +512,7 @@ def write_bullets(docx_path, spec):
     Century Gothic 14 pt, so Enter in Word continues the list. fill.py stays untouched."""
     from docx import Document
     from docx.oxml import parse_xml
+    from docx.oxml.ns import qn
     from docx.shared import Pt
     doc = Document(str(docx_path))
     num_id = add_dash_list(doc)
@@ -532,7 +533,8 @@ def write_bullets(docx_path, spec):
                     r._element.getparent().remove(r._element)
                 first = False
             ppr = para._p.get_or_add_pPr()
-            ppr.insert(0, parse_xml(
+            style = ppr.find(qn('w:pStyle'))
+            ppr.insert(0 if style is None else 1, parse_xml(
                 '<w:numPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
                 f'<w:ilvl w:val="{lvl}"/><w:numId w:val="{num_id}"/></w:numPr>'))
             para.paragraph_format.space_before = para.paragraph_format.space_after = Pt(0)
@@ -541,6 +543,8 @@ def write_bullets(docx_path, spec):
             run.font.size = Pt(TEXT_PT)
             sz = parse_xml('<w:rPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
                            f'<w:sz w:val="{TEXT_PT * 2}"/><w:szCs w:val="{TEXT_PT * 2}"/></w:rPr>')
+            for old in ppr.findall(qn('w:rPr')):  # Word allows one per paragraph
+                ppr.remove(old)
             ppr.append(sz)  # paragraph mark size = bullet size
     doc.save(str(docx_path))
 

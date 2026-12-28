@@ -1,6 +1,6 @@
 ---
 name: "cad-compare"
-description: "v1.0 · Compare two STEP revisions of a part or weldment and deliver an annotated HTML report — old left in red, overlay in the middle, new right in green, balloons with leader arrows, and an old | feature | new table per changed part. Use when a user drops two STEP files and asks what changed, the differences, or a revision comparison."
+description: "v1.1 · Compare two STEP revisions of a part or weldment and deliver an annotated HTML report — old left in red, overlay in the middle, new right in green, balloons with leader arrows, and an old | feature | new table per changed part. Use when a user drops two STEP files and asks what changed, the differences, or a revision comparison."
 ---
 
 # CAD Compare
@@ -60,7 +60,7 @@ Not detected: changes to embosses, louvres and forms other than as material regi
 
 ```python
 #!/usr/bin/env python3
-"""cad-compare v1.0 - compare two STEP revisions, write an annotated HTML report.
+"""cad-compare v1.1 - compare two STEP revisions, write an annotated HTML report.
 usage: cadcmp.py run OLD.stp NEW.stp OUT [--swap]
        cadcmp.py shot OUT            (full-page PNG of the report, needs playwright)
 Edit OUT/edits.json and re-run `run` to rename parts, rewrite rows, change views."""
@@ -133,7 +133,12 @@ def load(p):
 
 
 def same_body(a, b):
-    return abs(a['vol'] - b['vol']) < 1e-4 * a['vol'] + 0.05 and np.linalg.norm(a['c'] - b['c']) < 0.02 and np.abs(a['size'] - b['size']).max() < 0.02
+    if abs(a['vol'] - b['vol']) > 1e-4 * a['vol'] + 0.05 or np.linalg.norm(a['c'] - b['c']) > 0.02 or np.abs(a['size'] - b['size']).max() > 0.02: return False
+    # Holes moved evenly apart keep volume, centre and size: every face must also be where it was.
+    fa, fb = ([(ar, c) for _, _, ar, c in faceinfo(x['shape'])] for x in (a, b))
+    hit = lambda p, S: any(abs(p[0] - q[0]) < 0.05 + 1e-4 * p[0] and np.linalg.norm(p[1] - q[1]) < 0.02 for q in S)
+    if len(fa) == len(fb) and all(hit(p, fb) for p in fa) and all(hit(q, fa) for q in fb): return True
+    return sum(abs(props(s)[0]) for x, y in ((a, b), (b, a)) for s in it(cut(x['shape'], y['shape']), TopAbs_SOLID)) < 0.5  # same shape, faces split differently
 
 
 def faceinfo(s):

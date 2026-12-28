@@ -100,6 +100,18 @@ class Workflow(unittest.TestCase):
             _, spec = sop.load(job(Path(d), n=3))
             self.assertEqual(spec['steps_per_page'], 4)
 
+class WordRules(unittest.TestCase):
+    def test_paragraph_settings_follow_words_file_rules(self):
+        """Each paragraph has at most one of every setting; Word can refuse the file otherwise."""
+        from docx import Document
+        from docx.oxml.ns import qn
+        with tempfile.TemporaryDirectory() as d:
+            path = job(Path(d)); sop.prep(path); sop.preview(path); sop.approve(path, 'ok'); sop.export(path)
+            doc = Document(str(next(Path(d).glob('*.docx'))))
+            for ppr in doc.element.body.iter(qn('w:pPr')):
+                tags = [c.tag for c in ppr]
+                self.assertEqual(len(tags), len(set(tags)), tags)
+
 
 if __name__ == '__main__':
     unittest.main()

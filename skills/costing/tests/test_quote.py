@@ -90,6 +90,52 @@ class QuoteTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             render(run(self.spec), {'title': 'x', 'colour': 'red'}, '/tmp/never.html')
 
+class SheetRounding(unittest.TestCase):
+    def test_shares_that_add_up_to_whole_sheets(self):
+        # 50/60 + 50/3 + 50/3 + 50/60 sheets is 35 on paper and a hair over 35 in floating point.
+        ids = ['a', 'b', 'c', 'd']
+        base = {'schema_version': 2, 'components': [{'id': 'top', 'name': 'Top', 'parent_id': None, 'quantity_per_parent': 1, 'make_buy': 'make'}]
+                + [{'id': i, 'name': i, 'parent_id': 'top', 'quantity_per_parent': 1, 'make_buy': 'make'} for i in ids],
+                'rows': [{'id': 'l' + i, 'name': 'Laser', 'kind': 'process', 'category': 'component_processing', 'basis': 'x', 'component_id': i,
+                          'setup_h': 0, 'setup_count': 0, 'pcs_per_h': 60, 'resource': 'laser', 'cycle_seconds': {'cut': 60}, 'cycle_basis': 'x'} for i in ids]}
+        stock = [{'id': 's', 'description': 'Sheet', 'sheet_price': 100, 'sheet_size_mm': [1200, 2400], 'price_basis': 'x',
+                  'parts': {i: {'per_sheet': n, 'laser_row': 'l' + i} for i, n in zip(ids, (60, 3, 3, 60))}}]
+        out = run({'quantities': [50], 'base': base, 'stock': stock})['quantities']['50']
+        self.assertEqual(out['display']['sheets']['s']['purchase_sheets'], 35)
+
+    def test_blank_larger_than_the_sheet_is_reported(self):
+        import argparse
+        import nest
+        from shapely.geometry import box
+        a = argparse.Namespace(sheet=[1200, 2400], margin=10, gap=5, clamp=100)
+        parts = {'BIG': box(0, 0, 1300, 1250)}
+        with tempfile.TemporaryDirectory() as d:
+            page = Path(d) / 'n.html'
+            nest.html({'BIG': ([], nest.summary([], parts, a))}, parts, a, page, 'Big', 100)
+            self.assertIn('Does not fit', page.read_text())
+
+class NestPictures(unittest.TestCase):
+    def nest(self, d, layouts, svg='<svg ><path id="n_0" d="M0 0Z"/></svg>'):
+        (Path(d) / 'n.svg').write_text(svg)
+        (Path(d) / 'n.json').write_text(json.dumps({'layouts': {k: {'counts': {k: n}, 'utilisation': .5} for k, n in layouts.items()}}))
+        return Path(d) / 'n.svg', Path(d) / 'n.json'
+
+    def test_part_missing_from_a_shared_nest_is_refused(self):
+        from render_report import nest_thumb
+        with tempfile.TemporaryDirectory() as d:
+            files = self.nest(d, {'left': 10, 'right': 40})
+            self.assertEqual(nest_thumb(*files, 'right')['per_sheet'], 40)
+            with self.assertRaisesRegex(ValueError, 'no nest named'):
+                nest_thumb(*files, 'bracket')                       # used to show the left part's 10 per sheet
+
+    def test_same_id_for_two_shapes_is_refused(self):
+        q = run(json.loads((EX / 'quote.json').read_text()))
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            one, two = self.nest(a, {'x': 1}), self.nest(b, {'y': 1}, '<svg ><path id="n_0" d="M9 9Z"/></svg>')
+            meta = {'parts': {'x': {'nest_svg': str(one[0]), 'nest_json': str(one[1])}, 'y': {'nest_svg': str(two[0]), 'nest_json': str(two[1])}}}
+            with self.assertRaisesRegex(ValueError, 'wrong part'):
+                render(q, meta, Path(a) / 'p.html')
+
 
 if __name__ == '__main__':
     unittest.main()

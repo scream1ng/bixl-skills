@@ -1,6 +1,6 @@
 ---
 name: draft-drawing
-description: v1.4 · Turn a STEP file (sheet-metal part or weldment) into a draft drawing — overall size, flanges, bends, hole/slot positions and total steel weight — with an interactive HTML review before an explicitly requested A3 PDF. Use when a user drops a STEP file and wants a drawing, dimensions, a supplier sketch or the part weight.
+description: v1.5 · Turn a STEP file (sheet-metal part or weldment) into a draft drawing — overall size, flanges, bends, hole/slot positions and total steel weight — with an interactive HTML review before an explicitly requested A3 PDF. Use when a user drops a STEP file and wants a drawing, dimensions, a supplier sketch or the part weight.
 ---
 
 # Draft Drawing
@@ -29,7 +29,7 @@ Defaults: third-angle projection, A3 landscape, mm. The sheet is a quick sketch 
 
 ## What is measured
 
-- **Mass**: every solid × density, summed; identical bodies grouped with a quantity. Overlapping solids (welds modelled into parents) count twice — said in the mass note.
+- **Mass**: every solid × density, summed; identical bodies grouped with a quantity (a left and a right hand part are two items). Overlapping solids (welds modelled into parents) count twice — said in the mass note.
 - **Items**: a body is `sheet` when its flat face pairs explain its volume; otherwise `weld (probable)`, `fastener (probable)` or `unclassified`. "Probable" is a geometric guess — ask the user to confirm, never present it as fact. Descriptions are generated when STEP product names are not unique.
 - **Per sheet item** (part frame: Z = inward normal of the largest flange, X its long axis, origin = part-box min corner): overall size, thickness, flanges (span × width, face direction), bends (inner R, angle, length, axis), holes (Ø), slots (width × length, direction), rectangular holes, other cutouts — positions X/Y/Z from the datum.
 - **Sheets**: assembly sheet with parts list and balloons (more than one item), then one detail sheet per sheet item: top/front/right views (third angle), iso with bend lines, notes, and a small label: part × qty, material, thickness and mass (page number only when there is more than one). Drawn to the rules below.

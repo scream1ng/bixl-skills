@@ -29,7 +29,9 @@ def merge(base, patch):
             if k in index:
                 if v is None: drop.add(index[k])
                 else: out[index[k]] = merge(out[index[k]], v)
-            elif v is not None:
+            elif v is None:
+                raise ValueError(f'Cannot remove {k}: there is no item with that {key}')
+            else:
                 out.append({key: k, **v})
         return [x for i, x in enumerate(out) if i not in drop]
     if isinstance(patch, dict) and isinstance(base, dict):
@@ -45,7 +47,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('spec'); ap.add_argument('patch', help='inline JSON or a path to a JSON file')
     a = ap.parse_args()
-    text = Path(a.patch).read_text() if Path(a.patch).is_file() else a.patch
+    text = a.patch if a.patch.lstrip()[:1] in ('{', '[') else Path(a.patch).read_text()   # a long patch is not a file name
     spec = Path(a.spec)
     data = merge(json.loads(spec.read_text()), json.loads(text))
     spec.write_text(json.dumps(data, indent=2))
